@@ -25,15 +25,24 @@ def one_trial(rng, rounds=ROUNDS, balance=INITIAL_BALANCE):
     bets_since_switch = 0
     played = 0
     peak_stake = 0.0
+    seed_reset_pending = False
+    simulated_seed_resets = 0
+    deferred_seed_rounds = 0
 
     for round_no in range(1, rounds + 1):
-        # Reset strategy settings every 100 rounds; bankroll is never reset.
+        # At each 100-round boundary, request a seed reset. If the current
+        # session has not recorded a win, defer that seed reset until a win.
         if round_no > 1 and (round_no - 1) % RESET_EVERY == 0:
+            seed_reset_pending = True
+            # Strategy counters/settings still reset on schedule; bankroll stays.
             stake = INITIAL_STAKE
             chance = INITIAL_CHANCE
             loss_streak = 0
             side = "UNDER"
             bets_since_switch = 0
+
+        if seed_reset_pending:
+            deferred_seed_rounds += 1
 
         if stake > bankroll:
             break
@@ -49,6 +58,9 @@ def one_trial(rng, rounds=ROUNDS, balance=INITIAL_BALANCE):
             chance = INITIAL_CHANCE
             loss_streak = 0
             side = "OVER" if side == "UNDER" else "UNDER"
+            if seed_reset_pending:
+                simulated_seed_resets += 1
+                seed_reset_pending = False
         else:
             loss_streak += 1
             chance = min(98.0, chance + 10.0)
@@ -68,6 +80,9 @@ def one_trial(rng, rounds=ROUNDS, balance=INITIAL_BALANCE):
         "played": played,
         "broke": played < rounds,
         "peak_stake": peak_stake,
+        "simulated_seed_resets": simulated_seed_resets,
+        "deferred_seed_rounds": deferred_seed_rounds,
+        "seed_reset_still_pending": seed_reset_pending,
     }
 
 
@@ -92,12 +107,19 @@ def main():
     losses = sum(b < INITIAL_BALANCE for b in balances)
     unchanged = TRIALS - gains - losses
     bankrupt = sum(r["broke"] for r in results)
+    total_seed_resets = sum(r["simulated_seed_resets"] for r in results)
+    total_deferred = sum(r["deferred_seed_rounds"] for r in results)
+    pending_at_end = sum(r["seed_reset_still_pending"] for r in results)
 
     print("MODE: MONTE CARLO SIMULATION ONLY — NO REAL BETS")
     print(f"Starting balance: {INITIAL_BALANCE:.8f} SOL")
     print(f"Starting stake: {INITIAL_STAKE:.8f} SOL")
     print(f"Trials: {TRIALS:,} | Rounds per trial: {ROUNDS}")
-    print(f"Strategy reset: every {RESET_EVERY} rounds (bankroll preserved)")
+    print(f"Strategy settings reset: every {RESET_EVERY} rounds (bankroll preserved)")
+    print("Seed reset rule: at 100-round boundary, defer if no win; reset only after next win.")
+    print(f"Simulated seed resets across all trials: {total_seed_resets:,}")
+    print(f"Deferred-seed rounds across all trials: {total_deferred:,}")
+    print(f"Trials ending with seed reset still pending: {pending_at_end:,}")
     print("Assumptions: 30% initial chance; +10 percentage points after each loss;")
     print("stake +35% after a loss, with extra multipliers at loss streaks 2–5;")
     print("win resets stake/chance; gross payout = 99 / chance (1% house edge).")
@@ -117,7 +139,7 @@ def main():
     print(f"Largest stake observed: {max(r['peak_stake'] for r in results):.8f} SOL")
     print()
     print("Note: this is a mathematical scenario model, not a prediction or guarantee.")
-    print("Seed reset is not simulated as a real DuckDice seed change.")
+    print("Seed reset events are simulated only; no real DuckDice seed is changed.")
 
 
 if __name__ == "__main__":
