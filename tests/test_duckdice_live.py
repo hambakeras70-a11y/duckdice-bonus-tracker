@@ -77,6 +77,14 @@ class LiveRunnerIntegrationTests(unittest.TestCase):
         self.assertEqual(client.calls[0]["amount"], "0.00002")
         self.assertEqual(client.calls[0]["userWageringBonusHash"], "test-bonus-hash")
 
+    def test_stops_if_bet_response_omits_currency(self):
+        response = bet_response()
+        del response["bet"]["symbol"]
+        client = FakeClient([response])
+        with self.assertRaisesRegex(StopSession, "currency was not SOL"):
+            run_session(client, max_rounds=1, max_session_loss="0.01", emit=lambda _: None)
+        self.assertEqual(len(client.calls), 1)
+
     def test_stops_if_response_is_not_bonus_mode(self):
         client = FakeClient([bet_response(mode="main"), bet_response()])
         with self.assertRaisesRegex(StopSession, "not confirmed as bonus"):
