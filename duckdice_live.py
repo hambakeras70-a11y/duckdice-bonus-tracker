@@ -65,7 +65,11 @@ class DuckDiceClient:
         return self._request("/api/bot/user-info")
 
     def place_bonus_bet(self, payload):
-        return self._request("/api/dice/play", method="POST", body=payload)
+        """Block real-money POSTs until bonus balance and loss accounting are verified."""
+        raise StopSession(
+            "Live wagering is disabled: bonus-balance tracking and loss accounting "
+            "have not been verified against a supported DuckDice test environment."
+        )
 
 
 def _decimal(value, label):
@@ -235,32 +239,8 @@ def run_session(client, max_rounds=MAX_ROUNDS, max_session_loss=None, emit=print
 
 
 def main():
-    # Fail closed until DuckDice documents a reliable bonus-balance field.
-    # The ordinary user.balance value is not proof of the separate bonus bankroll.
-    print("STOP: live wagering is blocked until bonus-balance tracking is verified.")
+    print("STOP: live wagering is disabled pending verified bonus-balance tracking and loss accounting.")
     return 2
-
-    try:
-        config = validate_live_config(os.environ)
-    except LiveSafetyError as exc:
-        print(f"STOP: {exc}")
-        return 2
-
-    key = os.getenv("DUCKDICE_API_KEY", "").strip()
-    if not key:
-        print("STOP: DUCKDICE_API_KEY secret is missing.")
-        return 2
-
-    try:
-        run_session(
-            DuckDiceClient(key),
-            max_rounds=config["max_rounds"],
-            max_session_loss=config["max_session_loss"],
-        )
-    except (ValueError, StopSession, BetRequestError) as exc:
-        print(f"STOP: {exc}")
-        return 1
-    return 0
 
 if __name__ == "__main__":
     sys.exit(main())
