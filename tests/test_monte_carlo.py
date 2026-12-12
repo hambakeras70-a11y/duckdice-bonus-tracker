@@ -43,6 +43,11 @@ class StrategyRuleTests(unittest.TestCase):
         self.assertEqual(result["final_chance"], 30.0)
         self.assertEqual(result["played"], 3)
 
+    def test_reports_insufficient_balance_stop_reason(self):
+        result = one_trial(ConstantRng(0.99), rounds=1, balance=0.00001)
+        self.assertEqual(result["played"], 0)
+        self.assertTrue(result["stopped_for_insufficient_balance"])
+
     def test_stops_before_bet_exceeds_maximum_stake(self):
         result = one_trial(ConstantRng(0.99), rounds=10, balance=1.0, max_stake=0.000025)
         self.assertGreater(result["fallback_sequences"], 0)
