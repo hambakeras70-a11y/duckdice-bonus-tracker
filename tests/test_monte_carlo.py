@@ -63,5 +63,20 @@ class StrategyRuleTests(unittest.TestCase):
         self.assertLessEqual(result["peak_stake"], 0.000025)
 
 
+    def test_two_fallback_wins_apply_65_percent_payout_and_reset(self):
+        result = one_trial(
+            SequenceRng([0.99, 0.99, 0.0, 0.0]),
+            rounds=4,
+            balance=1.0,
+            max_stake=0.00003,
+        )
+        expected = 1.0 - 0.00002 - 0.000027 + 2 * 0.00003 * (99.0 / 65.0 - 1.0)
+        self.assertAlmostEqual(result["balance"], expected, places=12)
+        self.assertEqual(result["fallback_sequences"], 1)
+        self.assertEqual(result["fallback_rolls_remaining"], 0)
+        self.assertEqual(result["final_stake"], 0.00002)
+        self.assertEqual(result["final_chance"], 30.0)
+
+
 if __name__ == "__main__":
     unittest.main()
