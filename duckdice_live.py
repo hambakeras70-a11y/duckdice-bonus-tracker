@@ -187,7 +187,7 @@ def run_session(client, max_rounds=MAX_ROUNDS, max_session_loss=None, emit=print
         if not isinstance(user, dict) or user.get("balance") is None:
             raise StopSession("Bet response has no confirmed balance; stop, no retry.")
         balance = _decimal(user["balance"], "balance")
-        if str(bet.get("symbol", "SOL")).upper() != "SOL":
+        if str(bet.get("symbol", "")).upper() != "SOL":
             raise StopSession("Bet response currency was not SOL; stopped.")
         completed += 1
         won = bet["result"]
