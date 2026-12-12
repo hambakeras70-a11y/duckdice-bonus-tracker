@@ -47,3 +47,7 @@ Unit tests for the deferred-reset rule run with:
 ```bash
 python -m unittest discover -s tests -v
 ```
+
+
+## Maximum single-bet limit
+The strategy simulation is configured with a maximum single wager of **0.01741225 SOL**. It stops before submitting a simulated wager that would exceed this limit. This is a per-bet cap, not a total-loss limit, and it does not prevent losses from accumulating across multiple bets. The cap is currently enforced in the simulator only; no live betting code is enabled.
