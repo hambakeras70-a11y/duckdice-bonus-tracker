@@ -15,7 +15,7 @@ A progress tracker with an optional **read-only** DuckDice API check.
 3. Open **Actions → Read-only DuckDice bonus check → Run workflow**.
 4. Open the completed run to view whether an active wagering bonus was detected. The script does not print the API key.
 
-The check uses DuckDice's `GET /api/bot/user-info` endpoint and performs a read-only compatibility probe of the legacy `GET /api/randomize` seed-status endpoint. The latter was observed in an older third-party bot implementation and is not listed in the current official Bot API documentation. The workflow never calls `POST /api/randomize`, never changes a seed, and does not call any betting endpoint.
+The check uses DuckDice's `GET /api/bot/user-info` endpoint only. It does not inspect or change any seed and does not call any betting endpoint.
 
 ## Run the manual tracker locally
 Requires Python 3.10+.
@@ -40,9 +40,9 @@ Run locally:
 INITIAL_BALANCE=0.15818817 INITIAL_STAKE=0.00002 SIM_ROUNDS=250 SIM_TRIALS=10000 python monte_carlo.py
 ```
 
-The model uses an assumed 1% house edge and the configured win/loss progression. Results are illustrative, not predictions or guarantees. The model currently defers its **simulated** seed-reset event when a 100-round boundary is reached until the next simulated win. Strategy settings reset at the 100-round boundary; the balance is preserved. This does not change the actual DuckDice Game Seed.
+The model uses an assumed 1% house edge and the configured win/loss progression. Results are illustrative, not predictions or guarantees. Strategy settings reset at each 100-round boundary; the balance is preserved. No seed reset is used or simulated.
 
-Unit tests for the deferred-reset rule run with:
+Unit tests for the strategy reset and wager-limit rules run with:
 
 ```bash
 python -m unittest discover -s tests -v
