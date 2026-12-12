@@ -27,6 +27,7 @@ jobs:
         env:
           INITIAL_BALANCE: "0.15818817"
           INITIAL_STAKE: "0.00002"
+          MAX_STAKE: "0.01741225"
           SIM_ROUNDS: "250"
           SIM_TRIALS: "10000"
           SIM_SEED: "20261212"
