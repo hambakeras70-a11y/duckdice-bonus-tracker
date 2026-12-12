@@ -14,7 +14,7 @@ def safe_text(value):
     return html.escape(" ".join(str(value).split()), quote=False).replace("|", "\\|")
 
 
-def build_summary(bonuses):
+def build_summary(bonuses, wagered=None):
     rows = []
     active_count = 0
     for bonus in bonuses:
@@ -40,12 +40,36 @@ def build_summary(bonuses):
         "|---|---|---|---|",
         *rows,
     ]
+
+    # The documented user-info 'wagered' values are account-level totals,
+    # not bonus-specific wagering progress. Display without deriving progress.
+    wagered_rows = []
+    if isinstance(wagered, list):
+        for item in wagered:
+            if isinstance(item, dict):
+                currency = safe_text(item.get("currency", "unknown"))
+                amount = safe_text(item.get("amount", "unknown"))
+                wagered_rows.append(f"| {currency} | {amount} |")
+    wagered_section = []
+    if wagered_rows:
+        wagered_section = [
+            "",
+            "### Account wagered volume (not bonus-specific)",
+            "",
+            "| Currency | API amount (raw) |",
+            "|---|---|",
+            *wagered_rows,
+            "",
+            "**Note:** These are account-level wagered totals. They are not used to calculate bonus completion or remaining wagering.",
+        ]
+
     return "\n".join([
         "## DuckDice read-only bonus check",
         "",
         result,
         "",
         *table,
+        *wagered_section,
         "",
         "**Important:** API margin is shown as returned; it is not interpreted as bonus balance, completed wagering, or remaining wagering.",
         "",
@@ -60,7 +84,7 @@ def main():
         return 2
 
     url = "https://duckdice.io/api/bot/user-info?" + urlencode({"api_key": api_key})
-    request = Request(url, headers={"Accept": "application/json", "User-Agent": "duckdice-bonus-readonly-check/1.1"})
+    request = Request(url, headers={"Accept": "application/json", "User-Agent": "duckdice-bonus-readonly-check/1.2"})
     try:
         with urlopen(request, timeout=20) as response:
             payload = json.loads(response.read().decode("utf-8"))
@@ -88,7 +112,12 @@ def main():
         print("ERROR: wageringBonuses was not a list.")
         return 1
 
-    summary, active_count, record_count = build_summary(bonuses)
+    wagered = data.get("wagered", [])
+    if not isinstance(wagered, list):
+        print("WARNING: wagered field was not a list; omitting account totals.")
+        wagered = []
+
+    summary, active_count, record_count = build_summary(bonuses, wagered)
     print("DuckDice API connection: OK")
     print(f"Bonus records returned: {record_count}")
     print(summary)
