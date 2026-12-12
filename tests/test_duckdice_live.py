@@ -14,7 +14,7 @@ class FakeClient:
         return {"wageringBonuses": [{
             "name": "Test bonus", "status": "active",
             "symbol": "SOL", "hash": "test-bonus-hash"
-        }]}
+        }], "user": {"balance": "0.15818817"}}
 
     def place_bonus_bet(self, payload):
         self.calls.append(payload)
@@ -35,7 +35,7 @@ class LiveRunnerIntegrationTests(unittest.TestCase):
     def test_session_uses_bonus_hash_and_sol_payload(self):
         client = FakeClient([bet_response(), bet_response()])
         messages = []
-        completed = run_session(client, max_rounds=2, emit=messages.append)
+        completed = run_session(client, max_rounds=2, max_session_loss="0.01", emit=messages.append)
         self.assertEqual(completed, 2)
         self.assertEqual(len(client.calls), 2)
         self.assertEqual(client.calls[0]["symbol"], "SOL")
@@ -45,7 +45,7 @@ class LiveRunnerIntegrationTests(unittest.TestCase):
     def test_stops_if_response_is_not_bonus_mode(self):
         client = FakeClient([bet_response(mode="main"), bet_response()])
         with self.assertRaisesRegex(StopSession, "not confirmed as bonus"):
-            run_session(client, max_rounds=2, emit=lambda _: None)
+            run_session(client, max_rounds=2, max_session_loss="0.01", emit=lambda _: None)
         self.assertEqual(len(client.calls), 1)
 
     def test_stops_on_ambiguous_post_without_retry(self):
@@ -54,12 +54,29 @@ class LiveRunnerIntegrationTests(unittest.TestCase):
             run_session(client, max_rounds=2, emit=lambda _: None)
         self.assertEqual(len(client.calls), 1)
 
+    def test_requires_positive_session_loss_limit(self):
+        client = FakeClient([bet_response()])
+        with self.assertRaisesRegex(StopSession, "MAX_SESSION_LOSS is required"):
+            run_session(client, max_rounds=1, emit=lambda _: None)
+        self.assertEqual(len(client.calls), 0)
+
+    def test_stops_after_session_loss_limit_is_reached(self):
+        client = FakeClient([
+            {"bet": {"gameMode": "bonus", "result": False, "symbol": "SOL"},
+             "user": {"balance": "0.14818817"}},
+            bet_response()
+        ])
+        messages = []
+        completed = run_session(client, max_rounds=2, max_session_loss="0.01", emit=messages.append)
+        self.assertEqual(completed, 1)
+        self.assertEqual(len(client.calls), 1)
+        self.assertTrue(any("Session loss limit reached" in m for m in messages))
     def test_rejects_zero_or_excessive_round_count(self):
         client = FakeClient([])
         for count in (0, 1_000_000):
             with self.subTest(count=count):
                 with self.assertRaises(StopSession):
-                    run_session(client, max_rounds=count, emit=lambda _: None)
+                    run_session(client, max_rounds=count, max_session_loss="0.01", emit=lambda _: None)
 
 
 if __name__ == "__main__":
