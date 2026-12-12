@@ -26,7 +26,7 @@ The check uses `GET /api/bot/user-info` only. It does not place bets or inspect/
 
 ### Bonus progress limitation
 
-The documented `user-info` response exposes the active bonus name, status, currency, hash, and `margin`, plus account-wide `wagered` totals grouped by currency. It does **not** document a bonus-specific completed-wager amount, remaining-wager amount, Bonus Balance, or Wagering Coefficient. The Help Center also confirms Bonus Balance is separate and Bonus-mode wagering does not update the real game balance. Therefore:
+The documented `GET /api/bot/user-info` response exposes the active bonus name, status, currency, hash, and `margin`, plus account-wide `wagered` totals grouped by currency. The documented `GET /api/bot/stats/{SYMBOL}` response exposes currency statistics and `balances.main`; it does not document a Bonus Balance field. The `POST /api/dice/play` response documents a bet record (including `gameMode`, result, and bet amount) and ordinary `user.balance`, but not a bonus-specific balance or completed/remaining bonus wagering. The Help Center confirms Bonus Balance is separate and Bonus-mode wagering does not update the real game balance. Therefore:
 
 - The account-wide SOL wagered total must not be presented as progress for this particular bonus.
 - The API's `margin` field must not be treated as the Bonus Balance.
