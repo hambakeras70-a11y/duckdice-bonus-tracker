@@ -71,6 +71,11 @@ class LiveRunnerIntegrationTests(unittest.TestCase):
             run_session(client, max_rounds=2, max_session_loss="0.01", emit=lambda _: None)
         self.assertEqual(len(client.calls), 1)
 
+    def test_rejects_loss_limit_above_starting_balance_before_bet(self):
+        client = FakeClient([bet_response()])
+        with self.assertRaisesRegex(StopSession, "cannot exceed the starting SOL balance"):
+            run_session(client, max_rounds=1, max_session_loss="1", emit=lambda _: None)
+        self.assertEqual(len(client.calls), 0)
     def test_requires_positive_session_loss_limit(self):
         client = FakeClient([bet_response()])
         with self.assertRaisesRegex(StopSession, "MAX_SESSION_LOSS is required"):
