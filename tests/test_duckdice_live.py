@@ -1,6 +1,6 @@
 import unittest
 
-from duckdice_live import run_session, StopSession, _initial_sol_balance
+from duckdice_live import run_session, StopSession, _initial_sol_balance, DuckDiceClient
 
 
 class FakeClient:
@@ -47,6 +47,14 @@ class InitialBalanceSchemaTests(unittest.TestCase):
                 {"currency": "SOL", "main": "0.1"},
                 {"currency": "SOL", "main": "0.2"}
             ]})
+
+class LiveExecutionBlockTests(unittest.TestCase):
+    def test_real_duckdice_post_is_disabled(self):
+        client = DuckDiceClient("test-key")
+        client._request = lambda *args, **kwargs: self.fail("real API POST must not be called")
+        with self.assertRaisesRegex(StopSession, "Live wagering is disabled"):
+            client.place_bonus_bet({"amount": "0.00002"})
+
 
 class LiveRunnerIntegrationTests(unittest.TestCase):
     def test_invalid_initial_bonus_stops_cleanly_before_bet(self):
