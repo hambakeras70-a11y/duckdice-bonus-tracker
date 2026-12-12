@@ -2,6 +2,12 @@ name: DuckDice strategy dry run
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "strategy_dry_run.py"
+      - ".github/workflows/strategy-dry-run.yml"
 
 permissions:
   contents: read
