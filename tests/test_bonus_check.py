@@ -13,6 +13,8 @@ class BonusCheckSummaryTests(unittest.TestCase):
         self.assertIn("Exactly one active wagering bonus", summary)
         self.assertIn("API margin (raw)", summary)
         self.assertIn("not interpreted as bonus balance", summary)
+        self.assertIn("Progress status:** unavailable", summary)
+        self.assertIn("no completion percentage is estimated", summary)
 
     def test_handles_empty_bonus_list(self):
         summary, active, count = build_summary([])
