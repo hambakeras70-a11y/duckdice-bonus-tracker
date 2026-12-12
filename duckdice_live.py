@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""DuckDice bonus-mode runner. Live requests are disabled unless explicitly enabled.
+
+Never retries a POST: a timeout or malformed response may mean the bet was accepted.
+"""
+import json
+import os
+import sys
+from decimal import Decimal, InvalidOperation
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+
+from bonus_preflight import extract_active_bonus, validate_bet_result, PreflightError
+from bet_request import build_bonus_bet_payload, BetRequestError, MAX_SINGLE_BET
+
+API = "https://duckdice.io"
+INITIAL_STAKE = Decimal("0.00002")
+INITIAL_CHANCE = Decimal("30")
+MAX_ROUNDS = 999_999
+RESET_EVERY = 100
+
+
+class StopSession(RuntimeError):
+    pass
+
+
+class DuckDiceClient:
+    def __init__(self, api_key, timeout=20):
+        if not api_key:
+            raise StopSession("DUCKDICE_API_KEY is not configured.")
+        self.api_key = api_key
+        self.timeout = timeout
+
+    def _request(self, path, method="GET", body=None):
+        url = API + path + "?" + urlencode({"api_key": self.api_key})
+        data = None if body is None else json.dumps(body).encode("utf-8")
+        request = Request(url, data=data, method=method, headers={
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+            "User-Agent": "duckdice-bonus-runner/1.0",
+        })
+        try:
+            with urlopen(request, timeout=self.timeout) as response:
+                raw = response.read()
+        except HTTPError as exc:
+            # Never retry a POST; even an error response is logged only by status.
+            raise StopSession(f"DuckDice returned HTTP {exc.code}; session stopped, no retry.") from None
+        except (URLError, TimeoutError, OSError):
+            if method == "POST":
+                raise StopSession("Bet request outcome is uncertain; stopped and will NOT retry.") from None
+            raise StopSession("Could not read account information; session stopped.") from None
+        try:
+            parsed = json.loads(raw.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            if method == "POST":
+                raise StopSession("Bet response is unreadable; outcome uncertain, no retry.") from None
+            raise StopSession("Account response is unreadable.") from None
+        if not isinstance(parsed, dict) or parsed.get("error"):
+            raise StopSession("DuckDice API returned an error or unexpected response.")
+        return parsed
+
+    def user_info(self):
+        return self._request("/api/bot/user-info")
+
+    def place_bonus_bet(self, payload):
+        return self._request("/api/dice/play", method="POST", body=payload)
+
+
+def _decimal(value, label):
+    try:
+        number = Decimal(str(value))
+    except (InvalidOperation, TypeError):
+        raise StopSession(f"Missing or invalid {label}; session stopped.") from None
+    if not number.is_finite():
+        raise StopSession(f"Invalid {label}; session stopped.")
+    return number
+
+
+def _unwrap(payload):
+    data = payload.get("data", payload.get("result", payload))
+    if not isinstance(data, dict):
+        raise StopSession("Unexpected API response shape.")
+    return data
+
+
+def _active_bonus(client):
+    try:
+        return extract_active_bonus(client.user_info())
+    except PreflightError as exc:
+        raise StopSession(f"Bonus preflight failed: {exc}") from None
+
+
+def run_session(client, max_rounds=MAX_ROUNDS, emit=print):
+    if not 1 <= int(max_rounds) <= MAX_ROUNDS:
+        raise StopSession(f"MAX_ROUNDS must be 1..{MAX_ROUNDS}.")
+    bonus = _active_bonus(client)
+    stake, chance, side = INITIAL_STAKE, INITIAL_CHANCE, False  # UNDER
+    loss_streak = 0
+    bets_since_switch = 0
+    fallback_left = 0
+    completed = 0
+
+    emit("LIVE MODE: confirmed by workflow input. Currency SOL; bonus mode only.")
+    emit(f"Active bonus: {bonus.name}; maximum single bet {MAX_SINGLE_BET} SOL.")
+    emit("No seed endpoint is used. A POST is never automatically retried.")
+
+    while completed < int(max_rounds):
+        # The requested strategy reset is applied every 100 completed rounds.
+        if completed and completed % RESET_EVERY == 0:
+            stake, chance, side = INITIAL_STAKE, INITIAL_CHANCE, False
+            loss_streak = 0
+            bets_since_switch = 0
+            fallback_left = 0
+            bonus = _active_bonus(client)
+            emit(f"Round {completed}: strategy reset; bankroll preserved; bonus rechecked.")
+
+        if fallback_left == 0 and stake >= MAX_SINGLE_BET:
+            stake, chance, fallback_left = MAX_SINGLE_BET, Decimal("65"), 2
+            emit("Maximum stake reached: switching to exactly two 65% rolls.")
+
+        payload = build_bonus_bet_payload(
+            symbol="SOL", chance=chance, is_high=side,
+            amount=stake, bonus_hash=bonus.wagering_hash,
+        )
+        response = client.place_bonus_bet(payload)
+        try:
+            bet = validate_bet_result(response)
+        except PreflightError as exc:
+            raise StopSession(f"Bet result not confirmed as bonus; stop, no retry: {exc}") from None
+
+        if not isinstance(bet.get("result"), bool):
+            raise StopSession("Bet response has no explicit win/loss result; no retry.")
+        user = _unwrap(response).get("user")
+        if not isinstance(user, dict) or user.get("balance") is None:
+            raise StopSession("Bet response has no confirmed balance; stop, no retry.")
+        balance = _decimal(user["balance"], "balance")
+        if str(bet.get("symbol", "SOL")).upper() != "SOL":
+            raise StopSession("Bet response currency was not SOL; stopped.")
+        completed += 1
+        won = bet["result"]
+        emit(
+            f"Round {completed}: {'WIN' if won else 'LOSS'} | "
+            f"bet={stake} SOL | chance={chance}% | "
+            f"side={'OVER' if side else 'UNDER'} | balance={balance} SOL"
+        )
+
+        if balance <= 0:
+            emit("Balance is zero; session stopped.")
+            break
+
+        if fallback_left:
+            fallback_left -= 1
+            if fallback_left == 0:
+                stake, chance, side = INITIAL_STAKE, INITIAL_CHANCE, False
+                loss_streak = 0
+                bets_since_switch = 0
+                emit("Two fallback rolls completed; strategy reset to initial settings.")
+            continue
+
+        if won:
+            stake, chance = INITIAL_STAKE, INITIAL_CHANCE
+            loss_streak = 0
+            side = not side
+        else:
+            loss_streak += 1
+            chance = min(Decimal("98"), chance + Decimal("10"))
+            stake *= Decimal("1.35")
+            milestone = {2: "1.40", 3: "1.50", 4: "1.60", 5: "1.70"}
+            if loss_streak in milestone:
+                stake *= Decimal(milestone[loss_streak])
+
+        bets_since_switch += 1
+        if bets_since_switch == 3:
+            side = not side
+            bets_since_switch = 0
+
+        if stake > MAX_SINGLE_BET:
+            stake = MAX_SINGLE_BET
+
+    emit(f"Session ended after {completed} confirmed rounds.")
+    return completed
+
+
+def main():
+    enabled = os.getenv("ENABLE_LIVE_BETTING", "").strip().lower()
+    if enabled not in {"true", "yes", "1"}:
+        print("Live betting is disabled. Set workflow confirmation input to yes.")
+        return 2
+    key = os.getenv("DUCKDICE_API_KEY", "").strip()
+    if not key:
+        print("DUCKDICE_API_KEY secret is missing.")
+        return 2
+    raw_rounds = os.getenv("MAX_ROUNDS", str(MAX_ROUNDS))
+    try:
+        rounds = int(raw_rounds)
+        run_session(DuckDiceClient(key), rounds)
+    except (ValueError, StopSession, BetRequestError) as exc:
+        print(f"STOP: {exc}")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
