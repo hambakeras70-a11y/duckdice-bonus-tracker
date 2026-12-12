@@ -71,6 +71,15 @@ class LiveRunnerIntegrationTests(unittest.TestCase):
         self.assertEqual(completed, 1)
         self.assertEqual(len(client.calls), 1)
         self.assertTrue(any("Session loss limit reached" in m for m in messages))
+    def test_stops_before_bet_that_exceeds_remaining_loss_allowance(self):
+        client = FakeClient([bet_response()])
+        messages = []
+        completed = run_session(
+            client, max_rounds=2, max_session_loss="0.00001", emit=messages.append
+        )
+        self.assertEqual(completed, 0)
+        self.assertEqual(len(client.calls), 0)
+        self.assertTrue(any("exceeds remaining session-loss allowance" in m for m in messages))
     def test_rejects_zero_or_excessive_round_count(self):
         client = FakeClient([])
         for count in (0, 1_000_000):
