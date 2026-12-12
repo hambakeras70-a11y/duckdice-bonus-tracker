@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
-"""Safe dry-run of the requested DuckDice session/reset schedule.
+"""Safe dry-run of the requested DuckDice strategy schedule.
 
-This file NEVER calls DuckDice and NEVER places bets. Seed rotation is only
-simulated locally; it does not change the account's live provably-fair seed.
+This file NEVER calls DuckDice, changes seeds, or places bets.
 """
 import os
-import secrets
 
 INITIAL_AMOUNT = "0.00002"
 TOTAL_ROUNDS = 999_999
@@ -19,7 +17,6 @@ def main() -> int:
 
     session_round = 0
     completed = 0
-    seed_generation = 1
     print("MODE: DRY RUN ONLY — NO API CALLS, NO BETS")
     print(f"Initial amount: {INITIAL_AMOUNT} SOL")
     print(f"Configured total rounds: {TOTAL_ROUNDS}")
@@ -30,19 +27,12 @@ def main() -> int:
         session_round += 1
         completed += 1
         if session_round == RESET_EVERY:
-            print(
-                f"Checkpoint at total round {completed}: "
-                f"strategy counter reset; simulated seed generation "
-                f"{seed_generation} -> {seed_generation + 1}"
-            )
+            print(f"Checkpoint at total round {completed}: strategy settings reset")
             session_round = 0
-            seed_generation += 1
-            _simulated_client_seed = secrets.token_hex(16)
 
     print(f"Dry-run completed: {completed} rounds")
     print(f"Final session counter: {session_round}")
-    print(f"Simulated seed generations: {seed_generation}")
-    print("Safety: no DuckDice connection, no live seed rotation, no bets.")
+    print("Safety: no DuckDice connection, no seed changes, no bets.")
     return 0
 
 
