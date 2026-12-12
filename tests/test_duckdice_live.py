@@ -54,6 +54,12 @@ class LiveExecutionBlockTests(unittest.TestCase):
         with self.assertRaisesRegex(StopSession, "separate Bonus Balance"):
             run_session(client, max_rounds=1, max_session_loss="0.01", emit=lambda _: None)
 
+    def test_http_client_rejects_post_before_network_call(self):
+        client = DuckDiceClient("test-key")
+        client._request = lambda *args, **kwargs: self.fail("network request must not be called")
+        with self.assertRaisesRegex(StopSession, "HTTP writes are disabled"):
+            client._request("/api/dice/play", method="POST", body={"amount": "0.00002"})
+
     def test_real_duckdice_post_is_disabled(self):
         client = DuckDiceClient("test-key")
         client._request = lambda *args, **kwargs: self.fail("real API POST must not be called")
