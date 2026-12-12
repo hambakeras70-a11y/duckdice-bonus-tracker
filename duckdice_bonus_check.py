@@ -66,29 +66,7 @@ def main():
     else:
         print(f"Result: {len(active)} active bonuses found; manual review is required.")
 
-    # Legacy DuckDice bot implementations use GET /api/randomize to inspect
-    # the current client seed. This is read-only; never POST from this preflight.
-    seed_url = "https://duckdice.io/api/randomize?" + urlencode({"api_key": api_key})
-    seed_request = Request(seed_url, headers={"Accept": "application/json", "User-Agent": "duckdice-bonus-readonly-check/1.0"})
-    try:
-        with urlopen(seed_request, timeout=20) as response:
-            seed_payload = json.loads(response.read().decode("utf-8"))
-        seed_data = seed_payload.get("data", seed_payload.get("result", seed_payload)) if isinstance(seed_payload, dict) else None
-        current = seed_data.get("current", seed_data) if isinstance(seed_data, dict) else None
-        if isinstance(current, dict) and ("clientSeed" in current or "nonce" in current):
-            print("Legacy seed-status endpoint: GET /api/randomize responded with a recognizable seed object.")
-            print(f"  Client seed present: {'yes' if current.get('clientSeed') else 'no'}")
-            print(f"  Nonce present: {'yes' if current.get('nonce') is not None else 'no'}")
-        else:
-            print("Legacy seed-status endpoint: response received, but seed schema was not recognized.")
-    except HTTPError as exc:
-        print(f"Legacy seed-status endpoint: HTTP {exc.code}; current API support is not confirmed.")
-    except (URLError, TimeoutError):
-        print("Legacy seed-status endpoint: connection failed; current API support is not confirmed.")
-    except (ValueError, UnicodeDecodeError, AttributeError):
-        print("Legacy seed-status endpoint: response was unreadable; current API support is not confirmed.")
-
-    print("Safety: this check is read-only. No bets were submitted and no seed was changed.")
+    print("Safety: this check is read-only. No bets were submitted and no seed was checked or changed.")
     return 0
 
 if __name__ == "__main__":
