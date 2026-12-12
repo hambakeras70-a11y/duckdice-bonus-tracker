@@ -1,56 +1,48 @@
 # DuckDice Bonus Tracker
 
-A progress tracker with an optional **read-only** DuckDice API check.
+This repository contains a progress tracker, read-only bonus inspection, strategy simulation, and a separately gated DuckDice API runner.
 
-## Safety and scope
-- The tracker can calculate manually recorded wagering progress.
-- `duckdice_bonus_check.py` calls DuckDice's account-info endpoint to inspect wagering bonus metadata.
-- No file or workflow in this repository submits bets or automates wagering.
-- Never commit an API key, password, session cookie, or wallet secret.
-- Verify bonus rules and eligibility in your DuckDice account.
+## API integration status
+
+- `duckdice_bonus_check.py` uses the documented `GET /api/bot/user-info` endpoint to inspect the active wagering bonus.
+- `duckdice_live.py` contains the API client for `GET /api/bot/user-info` and `POST /api/dice/play`.
+- The live runner requires `ENABLE_LIVE_BETTING=true` and `DUCKDICE_API_KEY`; it uses the active bonus hash, requires every returned bet to confirm `gameMode=bonus`, limits each wager to 0.01741225 SOL, and never retries an uncertain POST.
+- The runner does not call any seed endpoint.
+- The live runner has mocked integration tests; those tests do not connect to DuckDice or place wagers.
+- **No GitHub Actions live-execution workflow is installed or running.** The existing Actions workflows are tests, simulation, Pages deployment, and read-only bonus inspection. Creating/running a live wagering workflow still requires a separate explicit action and verification.
+
+Never commit an API key, password, session cookie, or wallet secret. Store the API key only in GitHub Actions Secrets as `DUCKDICE_API_KEY`.
 
 ## Read-only API check
+
 1. In GitHub, open **Settings → Secrets and variables → Actions**.
 2. Add a repository secret named `DUCKDICE_API_KEY` with your DuckDice Bot API key. Do not paste it into chat or source files.
-3. Open **Actions → Read-only DuckDice bonus check → Run workflow**.
-4. Open the completed run to view whether an active wagering bonus was detected. The script does not print the API key.
+3. Open **Actions → Read-only DuckDice bonus preflight → Run workflow**.
+4. Open the completed run to view whether an active wagering bonus was detected.
 
-The check uses DuckDice's `GET /api/bot/user-info` endpoint only. It does not inspect or change any seed and does not call any betting endpoint.
+The check uses `GET /api/bot/user-info` only. It does not place bets or inspect/change seeds.
 
-## Run the manual tracker locally
-Requires Python 3.10+.
+## Strategy configuration
 
-```bash
-python tracker.py --target 1000 --completed 0
-```
+- Currency: SOL.
+- Initial wager: 0.00002 SOL.
+- Initial win chance: 30%.
+- Maximum single wager: 0.01741225 SOL.
+- At the maximum: two rolls at 65%, then reset strategy settings.
+- Strategy settings reset every 100 completed rounds; bankroll is not reset.
+- No seed reset is used.
+- Requested maximum: 999999 rounds. A single GitHub-hosted Actions job has a finite runtime limit, so one run cannot be assumed to finish all 999999 rounds.
 
-Replace the example values with progress shown in your account. Amounts are informational and must use the same unit.
+The strategy simulation and Monte Carlo model are illustrative only; they are not predictions or guarantees. The per-bet cap is not a total-session-loss limit.
 
-## GitHub Pages
-The public tracker site is:
-https://hambakeras70-a11y.github.io/duckdice-bonus-tracker/
-
-
-## Strategy simulation (simulation only)
-The `monte_carlo.py` script runs bankroll scenarios and does not connect to DuckDice, change account seeds, or place bets.
+## Tests
 
 Run locally:
-
-```bash
-INITIAL_BALANCE=0.15818817 INITIAL_STAKE=0.00002 SIM_ROUNDS=250 SIM_TRIALS=10000 python monte_carlo.py
-```
-
-The model uses an assumed 1% house edge and the configured win/loss progression. Results are illustrative, not predictions or guarantees. Strategy settings reset at each 100-round boundary; the balance is preserved. No seed reset is used or simulated.
-
-Unit tests for the strategy reset and wager-limit rules run with:
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
+## GitHub Pages
 
-## Maximum single-bet limit
-The strategy simulation is configured with a maximum single wager of **0.01741225 SOL**. It stops before submitting a simulated wager that would exceed this limit. This is a per-bet cap, not a total-loss limit, and it does not prevent losses from accumulating across multiple bets. The cap is currently enforced in the simulator only; no live betting code is enabled.
-
-## Fallback at the maximum bet
-When the next progression reaches or would exceed 0.01741225 SOL, the simulation caps the stake at that maximum, switches win chance to 65% before the next roll, performs exactly two rolls at the cap, then resets the strategy settings to the initial 0.00002 SOL stake and 30% chance. This is a simulated rule only; it is not connected to live betting.
+https://hambakeras70-a11y.github.io/duckdice-bonus-tracker/
