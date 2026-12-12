@@ -43,6 +43,15 @@ class StrategyRuleTests(unittest.TestCase):
         self.assertEqual(result["final_chance"], 30.0)
         self.assertEqual(result["played"], 3)
 
+    def test_fallback_is_not_cut_off_by_100_round_reset(self):
+        values = [0.0] * 99 + [0.99, 0.99, 0.99]
+        result = one_trial(SequenceRng(values), rounds=102, balance=1.0, max_stake=0.000025)
+        self.assertEqual(result["played"], 102)
+        self.assertEqual(result["fallback_rolls_remaining"], 0)
+        self.assertEqual(result["fallback_sequences"], 1)
+        self.assertEqual(result["final_stake"], 0.00002)
+        self.assertEqual(result["final_chance"], 30.0)
+
     def test_reports_insufficient_balance_stop_reason(self):
         result = one_trial(ConstantRng(0.99), rounds=1, balance=0.00001)
         self.assertEqual(result["played"], 0)
