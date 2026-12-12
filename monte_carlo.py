@@ -113,6 +113,8 @@ def one_trial(rng, rounds=ROUNDS, balance=INITIAL_BALANCE, max_stake=MAX_STAKE):
         "stopped_by_max_stake": stopped_by_max_stake,
         "fallback_sequences": fallback_sequences,
         "fallback_rolls_remaining": fallback_rolls_remaining,
+        "final_stake": stake,
+        "final_chance": chance,
     }
 
 
