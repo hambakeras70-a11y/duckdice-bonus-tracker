@@ -4,6 +4,16 @@ from bonus_preflight import PreflightError, extract_active_bonus, validate_bet_r
 
 
 class BonusPreflightTests(unittest.TestCase):
+    def test_rejects_unsuccessful_account_api_envelopes(self):
+        for payload in (
+            {"success": False, "data": {"wageringBonuses": []}},
+            {"status": "error", "message": "unavailable"},
+            {"error": "invalid key"},
+        ):
+            with self.subTest(payload=payload):
+                with self.assertRaises(PreflightError):
+                    extract_active_bonus(payload)
+
     def test_extracts_single_active_sol_bonus(self):
         result = extract_active_bonus({"wageringBonuses": [
             {"name": "Daily", "status": "active", "symbol": "SOL", "hash": "abc"}
