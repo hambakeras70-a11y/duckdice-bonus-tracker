@@ -34,6 +34,9 @@ class DuckDiceClient:
         self.timeout = timeout
 
     def _request(self, path, method="GET", body=None):
+        # Defense in depth: this HTTP client is read-only, regardless of caller.
+        if method != "GET" or body is not None:
+            raise StopSession("HTTP writes are disabled in this client; no request was sent.")
         url = API + path + "?" + urlencode({"api_key": self.api_key})
         data = None if body is None else json.dumps(body).encode("utf-8")
         request = Request(url, data=data, method=method, headers={
