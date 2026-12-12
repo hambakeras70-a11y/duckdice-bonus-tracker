@@ -106,6 +106,7 @@ def run_session(client, max_rounds=MAX_ROUNDS, max_session_loss=None, emit=print
     if not isinstance(account_user, dict) or account_user.get("balance") is None:
         raise StopSession("Initial account balance is unavailable; session stopped before betting.")
     starting_balance = _decimal(account_user["balance"], "initial balance")
+    balance = starting_balance
     stake, chance, side = INITIAL_STAKE, INITIAL_CHANCE, False  # UNDER
     loss_streak = 0
     bets_since_switch = 0
@@ -118,6 +119,11 @@ def run_session(client, max_rounds=MAX_ROUNDS, max_session_loss=None, emit=print
     emit("No seed endpoint is used. A POST is never automatically retried.")
 
     while completed < int(max_rounds):
+        net_loss = starting_balance - balance
+        remaining_loss = loss_limit - net_loss
+        if remaining_loss <= 0:
+            emit(f"Session loss limit reached: net loss {net_loss} SOL; stopped before next bet.")
+            break
         # The requested strategy reset is applied every 100 completed rounds.
         if completed and completed % RESET_EVERY == 0:
             stake, chance, side = INITIAL_STAKE, INITIAL_CHANCE, False
@@ -131,8 +137,14 @@ def run_session(client, max_rounds=MAX_ROUNDS, max_session_loss=None, emit=print
             stake, chance, fallback_left = MAX_SINGLE_BET, Decimal("65"), 2
             emit("Maximum stake reached: switching to exactly two 65% rolls.")
 
-        payload = build_bonus_bet_payload(
-            symbol="SOL", chance=chance, is_high=side,
+        if stake > remaining_loss:
+            emit(
+                f"Next wager {stake} SOL exceeds remaining session-loss allowance "
+                f"{remaining_loss} SOL; stopped before sending bet."
+            )
+            break
+
+        payload = build_bonus_bet_payload(            symbol="SOL", chance=chance, is_high=side,
             amount=stake, bonus_hash=bonus.wagering_hash,
         )
         response = client.place_bonus_bet(payload)
