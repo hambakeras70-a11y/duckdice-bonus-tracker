@@ -1,11 +1,57 @@
 #!/usr/bin/env python3
 """Read-only DuckDice account/bonus check. This script never places bets."""
+import html
 import json
 import os
 import sys
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
+
+
+def safe_text(value):
+    """Keep API-provided text on one line and escape it for Markdown tables."""
+    return html.escape(" ".join(str(value).split()), quote=False).replace("|", "\\|")
+
+
+def build_summary(bonuses):
+    rows = []
+    active_count = 0
+    for bonus in bonuses:
+        if not isinstance(bonus, dict):
+            continue
+        status = safe_text(bonus.get("status", "unknown"))
+        name = safe_text(bonus.get("name", "Unnamed bonus"))
+        symbol = safe_text(bonus.get("symbol", "unknown"))
+        margin = safe_text(bonus.get("margin", "unknown"))
+        if str(bonus.get("status", "")).lower() == "active":
+            active_count += 1
+        rows.append(f"| {name} | {status} | {symbol} | {margin} |")
+
+    if active_count == 1:
+        result = "Exactly one active wagering bonus was found."
+    elif active_count == 0:
+        result = "No active wagering bonus was identified."
+    else:
+        result = f"{active_count} active bonuses found; manual review is required."
+
+    table = [
+        "| Bonus | Status | Currency | API margin (raw) |",
+        "|---|---|---|---|",
+        *rows,
+    ]
+    return "\n".join([
+        "## DuckDice read-only bonus check",
+        "",
+        result,
+        "",
+        *table,
+        "",
+        "**Important:** API margin is shown as returned; it is not interpreted as bonus balance, completed wagering, or remaining wagering.",
+        "",
+        "Read-only request only. No bets were submitted and no seed was checked or changed.",
+    ]), active_count, len(rows)
+
 
 def main():
     api_key = os.environ.get("DUCKDICE_API_KEY", "").strip()
@@ -14,7 +60,7 @@ def main():
         return 2
 
     url = "https://duckdice.io/api/bot/user-info?" + urlencode({"api_key": api_key})
-    request = Request(url, headers={"Accept": "application/json", "User-Agent": "duckdice-bonus-readonly-check/1.0"})
+    request = Request(url, headers={"Accept": "application/json", "User-Agent": "duckdice-bonus-readonly-check/1.1"})
     try:
         with urlopen(request, timeout=20) as response:
             payload = json.loads(response.read().decode("utf-8"))
@@ -32,7 +78,6 @@ def main():
         print("ERROR: Unexpected response format.")
         return 1
 
-    # API responses may wrap account fields in a data/result object.
     data = payload.get("data", payload.get("result", payload))
     if not isinstance(data, dict):
         print("ERROR: Account information was not present in the response.")
@@ -40,34 +85,25 @@ def main():
 
     bonuses = data.get("wageringBonuses", [])
     if not isinstance(bonuses, list):
-        bonuses = []
+        print("ERROR: wageringBonuses was not a list.")
+        return 1
 
+    summary, active_count, record_count = build_summary(bonuses)
     print("DuckDice API connection: OK")
-    print(f"Bonus records returned: {len(bonuses)}")
-    active = []
-    for bonus in bonuses:
-        if not isinstance(bonus, dict):
-            continue
-        status = str(bonus.get("status", "unknown"))
-        name = str(bonus.get("name", "Unnamed bonus"))
-        symbol = str(bonus.get("symbol", "unknown"))
-        margin = bonus.get("margin", "unknown")
-        print(f"- Name: {name}")
-        print(f"  Status: {status}")
-        print(f"  Currency: {symbol}")
-        print(f"  Margin: {margin}")
-        if status.lower() == "active":
-            active.append(bonus)
-
-    if len(active) == 1:
-        print("Result: exactly one active wagering bonus was found.")
-    elif len(active) == 0:
-        print("Result: no active wagering bonus was identified.")
-    else:
-        print(f"Result: {len(active)} active bonuses found; manual review is required.")
-
+    print(f"Bonus records returned: {record_count}")
+    print(summary)
     print("Safety: this check is read-only. No bets were submitted and no seed was checked or changed.")
+
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "").strip()
+    if summary_path:
+        try:
+            with open(summary_path, "a", encoding="utf-8") as output:
+                output.write(summary + "\n")
+        except OSError:
+            print("WARNING: Could not write the GitHub Actions job summary.")
+
     return 0
+
 
 if __name__ == "__main__":
     sys.exit(main())
