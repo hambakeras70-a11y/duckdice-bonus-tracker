@@ -1,0 +1,23 @@
+name: DuckDice strategy dry run
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dry-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test reset schedule (no real bets)
+        env:
+          DRY_RUN_STEPS: "250"
+        run: python strategy_dry_run.py
