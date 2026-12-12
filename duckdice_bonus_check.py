@@ -71,6 +71,8 @@ def build_summary(bonuses, wagered=None):
         *table,
         *wagered_section,
         "",
+        "**Progress status:** unavailable from the documented user-info fields. The response does not provide bonus-specific completed wagering, remaining wagering, Bonus Balance, or Wagering Coefficient; no completion percentage is estimated.",
+        "",
         "**Important:** API margin is shown as returned; it is not interpreted as bonus balance, completed wagering, or remaining wagering.",
         "",
         "Read-only request only. No bets were submitted and no seed was checked or changed.",
