@@ -1,0 +1,23 @@
+name: Read-only DuckDice bonus check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-bonus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Read active bonus information
+        env:
+          DUCKDICE_API_KEY: ${{ secrets.DUCKDICE_API_KEY }}
+        run: python duckdice_bonus_check.py
