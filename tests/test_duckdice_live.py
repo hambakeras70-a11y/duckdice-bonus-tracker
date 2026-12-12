@@ -49,6 +49,16 @@ class InitialBalanceSchemaTests(unittest.TestCase):
             ]})
 
 class LiveRunnerIntegrationTests(unittest.TestCase):
+    def test_invalid_initial_bonus_stops_cleanly_before_bet(self):
+        client = FakeClient([])
+        client.user_info = lambda: {
+            "wageringBonuses": [],
+            "balances": [{"currency": "SOL", "main": "0.15818817"}]
+        }
+        with self.assertRaisesRegex(StopSession, "Bonus preflight failed"):
+            run_session(client, max_rounds=1, max_session_loss="0.01", emit=lambda _: None)
+        self.assertEqual(len(client.calls), 0)
+
     def test_session_uses_bonus_hash_and_sol_payload(self):
         client = FakeClient([bet_response(), bet_response()])
         messages = []
