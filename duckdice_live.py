@@ -116,6 +116,13 @@ def _active_bonus(client):
 
 
 def run_session(client, max_rounds=MAX_ROUNDS, max_session_loss=None, emit=print):
+    # The public API documents main balance, not the separate Bonus Balance.
+    # Never run a real API client until bonus-specific balance accounting is verified.
+    if isinstance(client, DuckDiceClient):
+        raise StopSession(
+            "Live wagering is disabled: DuckDice exposes a separate Bonus Balance, "
+            "but this client has no verified read-only field for it."
+        )
     if not 1 <= int(max_rounds) <= MAX_ROUNDS:
         raise StopSession(f"MAX_ROUNDS must be 1..{MAX_ROUNDS}.")
     if max_session_loss is None:
