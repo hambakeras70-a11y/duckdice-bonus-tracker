@@ -49,6 +49,11 @@ class InitialBalanceSchemaTests(unittest.TestCase):
             ]})
 
 class LiveExecutionBlockTests(unittest.TestCase):
+    def test_real_client_cannot_enter_runner_even_with_loss_limit(self):
+        client = DuckDiceClient("test-key")
+        with self.assertRaisesRegex(StopSession, "separate Bonus Balance"):
+            run_session(client, max_rounds=1, max_session_loss="0.01", emit=lambda _: None)
+
     def test_real_duckdice_post_is_disabled(self):
         client = DuckDiceClient("test-key")
         client._request = lambda *args, **kwargs: self.fail("real API POST must not be called")
