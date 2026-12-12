@@ -24,7 +24,7 @@ def build_summary(bonuses, wagered=None):
         name = safe_text(bonus.get("name", "Unnamed bonus"))
         symbol = safe_text(bonus.get("symbol", "unknown"))
         margin = safe_text(bonus.get("margin", "unknown"))
-        if str(bonus.get("status", "")).lower() == "active":
+        if str(bonus.get("status", "")).strip().lower() == "active":
             active_count += 1
         rows.append(f"| {name} | {status} | {symbol} | {margin} |")
 
