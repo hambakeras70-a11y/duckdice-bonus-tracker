@@ -79,6 +79,23 @@ def build_summary(bonuses, wagered=None):
     ]), active_count, len(rows)
 
 
+def extract_account_data(payload):
+    """Reject explicit API failures instead of treating them as an empty bonus list."""
+    if not isinstance(payload, dict):
+        raise ValueError("Unexpected response format.")
+    if payload.get("success") is False:
+        raise ValueError("DuckDice API reported an unsuccessful response.")
+    status = str(payload.get("status", "")).strip().lower()
+    if status in {"error", "failed", "failure"}:
+        raise ValueError("DuckDice API reported an error status.")
+    data = payload.get("data", payload.get("result", payload))
+    if not isinstance(data, dict):
+        raise ValueError("Account information was not present in the response.")
+    if data is payload and payload.get("error"):
+        raise ValueError("DuckDice API returned an error without account data.")
+    return data
+
+
 def main():
     api_key = os.environ.get("DUCKDICE_API_KEY", "").strip()
     if not api_key:
@@ -100,13 +117,10 @@ def main():
         print("ERROR: DuckDice returned an unreadable response.")
         return 1
 
-    if not isinstance(payload, dict):
-        print("ERROR: Unexpected response format.")
-        return 1
-
-    data = payload.get("data", payload.get("result", payload))
-    if not isinstance(data, dict):
-        print("ERROR: Account information was not present in the response.")
+    try:
+        data = extract_account_data(payload)
+    except ValueError as exc:
+        print(f"ERROR: {exc}")
         return 1
 
     bonuses = data.get("wageringBonuses", [])
