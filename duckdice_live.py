@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DuckDice bonus-mode runner. Live requests are disabled unless explicitly enabled.
+"""DuckDice bonus-mode runner scaffold; real wagering is hard-disabled.
 
 Never retries a POST: a timeout or malformed response may mean the bet was accepted.
 """
