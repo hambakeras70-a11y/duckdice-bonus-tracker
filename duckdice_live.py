@@ -13,6 +13,7 @@ from urllib.request import Request, urlopen
 
 from bonus_preflight import extract_active_bonus, validate_bet_result, PreflightError
 from bet_request import build_bonus_bet_payload, BetRequestError, MAX_SINGLE_BET
+from live_safety import validate_live_config, LiveSafetyError
 
 API = "https://duckdice.io"
 INITIAL_STAKE = Decimal("0.00002")
@@ -91,10 +92,20 @@ def _active_bonus(client):
         raise StopSession(f"Bonus preflight failed: {exc}") from None
 
 
-def run_session(client, max_rounds=MAX_ROUNDS, emit=print):
+def run_session(client, max_rounds=MAX_ROUNDS, max_session_loss=None, emit=print):
     if not 1 <= int(max_rounds) <= MAX_ROUNDS:
         raise StopSession(f"MAX_ROUNDS must be 1..{MAX_ROUNDS}.")
-    bonus = _active_bonus(client)
+    if max_session_loss is None:
+        raise StopSession("MAX_SESSION_LOSS is required; live session refused without a loss limit.")
+    loss_limit = _decimal(max_session_loss, "MAX_SESSION_LOSS")
+    if loss_limit <= 0:
+        raise StopSession("MAX_SESSION_LOSS must be positive.")
+    account = client.user_info()
+    bonus = extract_active_bonus(account)
+    account_user = _unwrap(account).get("user")
+    if not isinstance(account_user, dict) or account_user.get("balance") is None:
+        raise StopSession("Initial account balance is unavailable; session stopped before betting.")
+    starting_balance = _decimal(account_user["balance"], "initial balance")
     stake, chance, side = INITIAL_STAKE, INITIAL_CHANCE, False  # UNDER
     loss_streak = 0
     bets_since_switch = 0
@@ -103,6 +114,7 @@ def run_session(client, max_rounds=MAX_ROUNDS, emit=print):
 
     emit("LIVE MODE: confirmed by workflow input. Currency SOL; bonus mode only.")
     emit(f"Active bonus: {bonus.name}; maximum single bet {MAX_SINGLE_BET} SOL.")
+    emit(f"Session loss limit: {loss_limit} SOL from starting balance {starting_balance} SOL.")
     emit("No seed endpoint is used. A POST is never automatically retried.")
 
     while completed < int(max_rounds):
@@ -145,6 +157,10 @@ def run_session(client, max_rounds=MAX_ROUNDS, emit=print):
             f"side={'OVER' if side else 'UNDER'} | balance={balance} SOL"
         )
 
+        if starting_balance - balance >= loss_limit:
+            emit(f"Session loss limit reached: net loss {starting_balance - balance} SOL; stopped before next bet.")
+            break
+
         if balance <= 0:
             emit("Balance is zero; session stopped.")
             break
@@ -183,23 +199,27 @@ def run_session(client, max_rounds=MAX_ROUNDS, emit=print):
 
 
 def main():
-    enabled = os.getenv("ENABLE_LIVE_BETTING", "").strip().lower()
-    if enabled not in {"true", "yes", "1"}:
-        print("Live betting is disabled. Set workflow confirmation input to yes.")
+    try:
+        config = validate_live_config(os.environ)
+    except LiveSafetyError as exc:
+        print(f"STOP: {exc}")
         return 2
+
     key = os.getenv("DUCKDICE_API_KEY", "").strip()
     if not key:
-        print("DUCKDICE_API_KEY secret is missing.")
+        print("STOP: DUCKDICE_API_KEY secret is missing.")
         return 2
-    raw_rounds = os.getenv("MAX_ROUNDS", str(MAX_ROUNDS))
+
     try:
-        rounds = int(raw_rounds)
-        run_session(DuckDiceClient(key), rounds)
+        run_session(
+            DuckDiceClient(key),
+            max_rounds=config["max_rounds"],
+            max_session_loss=config["max_session_loss"],
+        )
     except (ValueError, StopSession, BetRequestError) as exc:
         print(f"STOP: {exc}")
         return 1
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())
