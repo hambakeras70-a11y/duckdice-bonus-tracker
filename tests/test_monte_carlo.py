@@ -42,6 +42,20 @@ class SeedResetRuleTests(unittest.TestCase):
         self.assertEqual(result["simulated_seed_resets"], 0)
         self.assertFalse(result["seed_reset_still_pending"])
 
+    def test_two_65_percent_rolls_at_cap_then_resets_strategy(self):
+        result = one_trial(
+            ConstantRng(0.99),
+            rounds=4,
+            balance=1.0,
+            max_stake=0.00003,
+        )
+        self.assertEqual(result["played"], 4)
+        self.assertEqual(result["fallback_sequences"], 1)
+        self.assertEqual(result["fallback_rolls_remaining"], 0)
+        self.assertEqual(result["final_stake"], 0.00002)
+        self.assertEqual(result["final_chance"], 30.0)
+        self.assertLessEqual(result["peak_stake"], 0.00003)
+
     def test_stops_before_bet_exceeds_maximum_stake(self):
         result = one_trial(
             ConstantRng(0.99),
