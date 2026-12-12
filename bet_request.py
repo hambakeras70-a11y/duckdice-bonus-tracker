@@ -5,7 +5,8 @@ This module never performs HTTP requests or submits wagers.
 from decimal import Decimal, InvalidOperation
 
 MAX_SINGLE_BET = Decimal("0.01741225")
-ALLOWED_CHANCES = (Decimal("30"), Decimal("65"))
+MIN_CHANCE_EXCLUSIVE = Decimal("0")
+MAX_CHANCE_EXCLUSIVE = Decimal("99")
 
 
 class BetRequestError(ValueError):
@@ -26,8 +27,9 @@ def build_bonus_bet_payload(*, symbol, chance, is_high, amount, bonus_hash):
         raise BetRequestError("Bet amount must be finite and greater than zero.")
     if stake > MAX_SINGLE_BET:
         raise BetRequestError(f"Bet amount exceeds the {MAX_SINGLE_BET} SOL single-bet cap.")
-    if win_chance not in ALLOWED_CHANCES:
-        raise BetRequestError("Win chance must be one of the configured values: 30 or 65.")
+    if (not win_chance.is_finite()
+            or not MIN_CHANCE_EXCLUSIVE < win_chance < MAX_CHANCE_EXCLUSIVE):
+        raise BetRequestError("Win chance must be greater than 0 and less than 99.")
     if not isinstance(is_high, bool):
         raise BetRequestError("is_high must be a boolean.")
     if not isinstance(bonus_hash, str) or not bonus_hash.strip():
