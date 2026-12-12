@@ -33,7 +33,7 @@ jobs:
       - name: Upload website
         uses: actions/upload-pages-artifact@v3
         with:
-          path: index.html
+          path: .
       - name: Deploy website
         id: deployment
         uses: actions/deploy-pages@v4
