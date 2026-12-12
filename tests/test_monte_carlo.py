@@ -42,6 +42,17 @@ class SeedResetRuleTests(unittest.TestCase):
         self.assertEqual(result["simulated_seed_resets"], 0)
         self.assertFalse(result["seed_reset_still_pending"])
 
+    def test_stops_before_bet_exceeds_maximum_stake(self):
+        result = one_trial(
+            ConstantRng(0.99),
+            rounds=10,
+            balance=1.0,
+            max_stake=0.000025,
+        )
+        self.assertEqual(result["played"], 1)
+        self.assertTrue(result["stopped_by_max_stake"])
+        self.assertLessEqual(result["peak_stake"], 0.000025)
+
 
 if __name__ == "__main__":
     unittest.main()
