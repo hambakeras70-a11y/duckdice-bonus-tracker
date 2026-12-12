@@ -51,3 +51,6 @@ python -m unittest discover -s tests -v
 
 ## Maximum single-bet limit
 The strategy simulation is configured with a maximum single wager of **0.01741225 SOL**. It stops before submitting a simulated wager that would exceed this limit. This is a per-bet cap, not a total-loss limit, and it does not prevent losses from accumulating across multiple bets. The cap is currently enforced in the simulator only; no live betting code is enabled.
+
+## Fallback at the maximum bet
+When the progression would exceed 0.01741225 SOL, the simulation caps the next stake at that maximum, switches win chance to 65%, performs exactly two rolls, then resets the strategy settings to the initial 0.00002 SOL stake and 30% chance. This is a simulated rule only; it is not connected to live betting.
