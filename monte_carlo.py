@@ -30,6 +30,8 @@ def one_trial(rng, rounds=ROUNDS, balance=INITIAL_BALANCE, max_stake=MAX_STAKE):
     simulated_seed_resets = 0
     deferred_seed_rounds = 0
     stopped_by_max_stake = False
+    fallback_rolls_remaining = 0
+    fallback_sequences = 0
 
     for round_no in range(1, rounds + 1):
         # At each 100-round boundary, request a seed reset. If the current
@@ -42,22 +44,36 @@ def one_trial(rng, rounds=ROUNDS, balance=INITIAL_BALANCE, max_stake=MAX_STAKE):
             loss_streak = 0
             side = "UNDER"
             bets_since_switch = 0
+            fallback_rolls_remaining = 0
 
         if seed_reset_pending:
             deferred_seed_rounds += 1
 
         if stake > max_stake:
-            stopped_by_max_stake = True
-            break
+            stake = max_stake
+            chance = 65.0
+            fallback_rolls_remaining = 2
+            fallback_sequences += 1
         if stake > bankroll:
             break
 
         peak_stake = max(peak_stake, stake)
         played += 1
+        in_fallback = fallback_rolls_remaining > 0
         won = rng.random() < (chance / 100.0)
         bankroll -= stake
 
-        if won:
+        if in_fallback:
+            if won:
+                bankroll += stake * (HOUSE_RETURN / chance)
+            fallback_rolls_remaining -= 1
+            if fallback_rolls_remaining == 0:
+                stake = INITIAL_STAKE
+                chance = INITIAL_CHANCE
+                loss_streak = 0
+                side = "UNDER"
+                bets_since_switch = 0
+        elif won:
             bankroll += stake * (HOUSE_RETURN / chance)
             stake = INITIAL_STAKE
             chance = INITIAL_CHANCE
@@ -74,8 +90,14 @@ def one_trial(rng, rounds=ROUNDS, balance=INITIAL_BALANCE, max_stake=MAX_STAKE):
             milestone_increases = {2: 1.40, 3: 1.50, 4: 1.60, 5: 1.70}
             if loss_streak in milestone_increases:
                 stake *= milestone_increases[loss_streak]
+            if stake > max_stake:
+                stake = max_stake
+                chance = 65.0
+                fallback_rolls_remaining = 2
+                fallback_sequences += 1
 
-        bets_since_switch += 1
+        if not in_fallback:
+            bets_since_switch += 1
         if bets_since_switch == 3:
             side = "OVER" if side == "UNDER" else "UNDER"
             bets_since_switch = 0
@@ -89,6 +111,8 @@ def one_trial(rng, rounds=ROUNDS, balance=INITIAL_BALANCE, max_stake=MAX_STAKE):
         "deferred_seed_rounds": deferred_seed_rounds,
         "seed_reset_still_pending": seed_reset_pending,
         "stopped_by_max_stake": stopped_by_max_stake,
+        "fallback_sequences": fallback_sequences,
+        "fallback_rolls_remaining": fallback_rolls_remaining,
     }
 
 
@@ -116,6 +140,7 @@ def main():
     unchanged = TRIALS - gains - losses
     bankrupt = sum(r["broke"] and not r["stopped_by_max_stake"] for r in results)
     max_stake_stops = sum(r["stopped_by_max_stake"] for r in results)
+    fallback_sequences = sum(r["fallback_sequences"] for r in results)
     total_seed_resets = sum(r["simulated_seed_resets"] for r in results)
     total_deferred = sum(r["deferred_seed_rounds"] for r in results)
     pending_at_end = sum(r["seed_reset_still_pending"] for r in results)
@@ -124,6 +149,8 @@ def main():
     print(f"Starting balance: {INITIAL_BALANCE:.8f} SOL")
     print(f"Starting stake: {INITIAL_STAKE:.8f} SOL")
     print(f"Maximum permitted single bet: {MAX_STAKE:.8f} SOL")
+    print("At cap: two bets at 65% chance, then reset strategy to initial settings.")
+    print(f"Fallback sequences across all trials: {fallback_sequences:,}")
     print(f"Trials: {TRIALS:,} | Rounds per trial: {ROUNDS}")
     print(f"Strategy settings reset: every {RESET_EVERY} rounds (bankroll preserved)")
     print("Seed reset rule: at 100-round boundary, defer if no win; reset only after next win.")
