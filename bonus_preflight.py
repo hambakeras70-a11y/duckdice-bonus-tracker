@@ -57,16 +57,26 @@ def extract_active_bonus(payload):
 
 
 def validate_bet_result(payload):
-    """Accept only an unambiguous response explicitly marked as bonus mode."""
+    """Accept only an unambiguous, successful response explicitly marked as bonus mode."""
     if not isinstance(payload, dict):
         raise PreflightError("Bet response is not an object; result is ambiguous.")
+    if payload.get("success") is False or payload.get("error"):
+        raise PreflightError("Bet API reported an error; do not retry automatically.")
+    if str(payload.get("status", "")).strip().lower() in {"error", "failed", "failure"}:
+        raise PreflightError("Bet API reported an error status; do not retry automatically.")
+
     data = payload.get("data", payload.get("result", payload))
     if not isinstance(data, dict):
         raise PreflightError("Bet response data is missing; do not retry automatically.")
+    if data.get("success") is False or data.get("error"):
+        raise PreflightError("Bet response contains an API error; do not retry automatically.")
+    if str(data.get("status", "")).strip().lower() in {"error", "failed", "failure"}:
+        raise PreflightError("Bet response contains an API error status; do not retry automatically.")
+
     bet = data.get("bet", data)
     if not isinstance(bet, dict):
         raise PreflightError("Bet details are missing; do not retry automatically.")
-    mode = str(bet.get("gameMode", "")).lower()
+    mode = str(bet.get("gameMode", "")).strip().lower()
     if mode != "bonus":
         raise PreflightError(f"Bet mode is not confirmed as bonus (received {mode or 'unknown'}).")
     return bet
