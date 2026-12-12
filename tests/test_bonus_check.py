@@ -1,9 +1,19 @@
 import unittest
 
-from duckdice_bonus_check import build_summary
+from duckdice_bonus_check import build_summary, extract_account_data
 
 
 class BonusCheckSummaryTests(unittest.TestCase):
+    def test_rejects_explicit_api_failure(self):
+        with self.assertRaisesRegex(ValueError, "unsuccessful response"):
+            extract_account_data({"success": False, "data": {}})
+        with self.assertRaisesRegex(ValueError, "error status"):
+            extract_account_data({"status": "error", "message": "temporarily unavailable"})
+
+    def test_extracts_supported_response_envelopes(self):
+        self.assertEqual(extract_account_data({"data": {"wageringBonuses": []}}), {"wageringBonuses": []})
+        self.assertEqual(extract_account_data({"result": {"wagered": []}}), {"wagered": []})
+
     def test_reports_active_bonus_without_interpreting_margin(self):
         summary, active, count = build_summary([
             {"name": "SOL bonus", "status": "active", "symbol": "SOL", "margin": "12.5"}
