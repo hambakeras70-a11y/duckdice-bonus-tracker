@@ -11,7 +11,7 @@ class BetPayloadTests(unittest.TestCase):
             amount="0.00002", bonus_hash=" bonus-hash "
         )
         self.assertEqual(payload, {
-            "symbol": "SOL", "chance": 30.0, "isHigh": False,
+            "symbol": "SOL", "chance": "30", "isHigh": False,
             "amount": "0.00002", "userWageringBonusHash": "bonus-hash"
         })
 
@@ -22,7 +22,7 @@ class BetPayloadTests(unittest.TestCase):
                     symbol="SOL", chance=chance, is_high=True,
                     amount="0.00002", bonus_hash="hash"
                 )
-                self.assertEqual(payload["chance"], float(chance))
+                self.assertEqual(payload["chance"], str(chance))
 
     def test_rejects_chances_outside_api_range(self):
         for chance in (0, -1, 99, 100, "NaN", "Infinity"):
