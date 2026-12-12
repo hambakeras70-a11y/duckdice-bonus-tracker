@@ -29,16 +29,18 @@ def one_trial(rng, rounds=ROUNDS, balance=INITIAL_BALANCE, max_stake=MAX_STAKE):
     stopped_for_insufficient_balance = False
     fallback_rolls_remaining = 0
     fallback_sequences = 0
+    next_reset_round = RESET_EVERY
 
     for round_no in range(1, rounds + 1):
-        # Reset strategy settings every 100 rounds; bankroll stays unchanged.
-        if round_no > 1 and (round_no - 1) % RESET_EVERY == 0:
+        # Defer a scheduled reset until any two-roll fallback has completed.
+        if played >= next_reset_round and fallback_rolls_remaining == 0:
             stake = INITIAL_STAKE
             chance = INITIAL_CHANCE
             loss_streak = 0
             side = "UNDER"
             bets_since_switch = 0
-            fallback_rolls_remaining = 0
+            while next_reset_round <= played:
+                next_reset_round += RESET_EVERY
 
         if fallback_rolls_remaining == 0 and stake >= max_stake:
             stake = max_stake
