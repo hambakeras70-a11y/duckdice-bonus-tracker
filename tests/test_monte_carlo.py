@@ -21,7 +21,7 @@ class ConstantRng:
 
 class StrategyRuleTests(unittest.TestCase):
     def test_strategy_settings_reset_every_100_rounds(self):
-        result = one_trial(ConstantRng(0.99), rounds=101, balance=1e100, max_stake=1e100)
+        result = one_trial(SequenceRng([0.99] * 100 + [0.0]), rounds=101, balance=1e100, max_stake=1e100)
         self.assertEqual(result["played"], 101)
         self.assertEqual(result["final_stake"], 0.00002)
         self.assertEqual(result["final_chance"], 30.0)
