@@ -42,11 +42,11 @@ class TrackerTests(unittest.TestCase):
     def test_rejects_nan_and_infinite_values(self):
         for value in ("nan", "inf", "-inf"):
             with self.subTest(target=value):
-                result = self.run_tracker("--target", value, "--completed", "0")
+                result = self.run_tracker(f"--target={value}", "--completed", "0")
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("angka terbatas", result.stderr)
             with self.subTest(completed=value):
-                result = self.run_tracker("--target", "100", "--completed", value)
+                result = self.run_tracker("--target", "100", f"--completed={value}")
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("angka terbatas", result.stderr)
 
