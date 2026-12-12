@@ -235,6 +235,11 @@ def run_session(client, max_rounds=MAX_ROUNDS, max_session_loss=None, emit=print
 
 
 def main():
+    # Fail closed until DuckDice documents a reliable bonus-balance field.
+    # The ordinary user.balance value is not proof of the separate bonus bankroll.
+    print("STOP: live wagering is blocked until bonus-balance tracking is verified.")
+    return 2
+
     try:
         config = validate_live_config(os.environ)
     except LiveSafetyError as exc:
