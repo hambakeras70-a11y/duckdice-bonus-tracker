@@ -144,7 +144,8 @@ def run_session(client, max_rounds=MAX_ROUNDS, max_session_loss=None, emit=print
             )
             break
 
-        payload = build_bonus_bet_payload(            symbol="SOL", chance=chance, is_high=side,
+        payload = build_bonus_bet_payload(
+            symbol="SOL", chance=chance, is_high=side,
             amount=stake, bonus_hash=bonus.wagering_hash,
         )
         response = client.place_bonus_bet(payload)
