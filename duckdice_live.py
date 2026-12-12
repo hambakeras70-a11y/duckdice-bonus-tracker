@@ -139,6 +139,7 @@ def run_session(client, max_rounds=MAX_ROUNDS, max_session_loss=None, emit=print
     bets_since_switch = 0
     fallback_left = 0
     completed = 0
+    next_reset_round = RESET_EVERY
 
     emit("LIVE MODE: confirmed by workflow input. Currency SOL; bonus mode only.")
     emit(f"Active bonus: {bonus.name}; maximum single bet {MAX_SINGLE_BET} SOL.")
@@ -151,14 +152,15 @@ def run_session(client, max_rounds=MAX_ROUNDS, max_session_loss=None, emit=print
         if remaining_loss <= 0:
             emit(f"Session loss limit reached: net loss {net_loss} SOL; stopped before next bet.")
             break
-        # The requested strategy reset is applied every 100 completed rounds.
-        if completed and completed % RESET_EVERY == 0:
+        # Defer a 100-round reset until both mandatory fallback rolls finish.
+        if completed >= next_reset_round and fallback_left == 0:
             stake, chance, side = INITIAL_STAKE, INITIAL_CHANCE, False
             loss_streak = 0
             bets_since_switch = 0
-            fallback_left = 0
             bonus = _active_bonus(client)
             emit(f"Round {completed}: strategy reset; bankroll preserved; bonus rechecked.")
+            while next_reset_round <= completed:
+                next_reset_round += RESET_EVERY
 
         if fallback_left == 0 and stake >= MAX_SINGLE_BET:
             stake, chance, fallback_left = MAX_SINGLE_BET, Decimal("65"), 2
