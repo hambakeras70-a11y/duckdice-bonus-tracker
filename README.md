@@ -29,3 +29,21 @@ Replace the example values with progress shown in your account. Amounts are info
 ## GitHub Pages
 The public tracker site is:
 https://hambakeras70-a11y.github.io/duckdice-bonus-tracker/
+
+
+## Strategy simulation (simulation only)
+The `monte_carlo.py` script runs bankroll scenarios and does not connect to DuckDice, change account seeds, or place bets.
+
+Run locally:
+
+```bash
+INITIAL_BALANCE=0.15818817 INITIAL_STAKE=0.00002 SIM_ROUNDS=250 SIM_TRIALS=10000 python monte_carlo.py
+```
+
+The model uses an assumed 1% house edge and the configured win/loss progression. Results are illustrative, not predictions or guarantees. The model currently defers its **simulated** seed-reset event when a 100-round boundary is reached until the next simulated win. Strategy settings reset at the 100-round boundary; the balance is preserved. This does not change the actual DuckDice Game Seed.
+
+Unit tests for the deferred-reset rule run with:
+
+```bash
+python -m unittest discover -s tests -v
+```
