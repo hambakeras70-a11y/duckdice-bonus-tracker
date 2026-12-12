@@ -4,8 +4,7 @@ This repository contains a progress tracker, read-only bonus inspection, strateg
 
 ## API integration status
 
-**Live wagering is disabled in the code.** The `DuckDiceClient.place_bonus_bet()` method refuses all real POST requests, and the command-line entry point exits safely. The API schema available here does not establish that the ordinary `user.balance` is the correct bonus bankroll for enforcing a session-loss limit. Mocked tests exercise strategy logic only; they do not authorize or perform real wagers. No live GitHub Actions workflow is installed or running.
-
+**Live wagering is disabled in the code.** The `DuckDiceClient.place_bonus_bet()` method refuses all real POST requests, and the command-line entry point exits safely. The documented account API does not establish that ordinary `user.balance` is the correct bonus bankroll for enforcing a session-loss limit. Mocked tests exercise strategy logic only; they do not authorize or perform real wagers. No live GitHub Actions workflow is installed or running.
 
 - `duckdice_bonus_check.py` uses the documented `GET /api/bot/user-info` endpoint to inspect the active wagering bonus.
 - `duckdice_live.py` contains a read-only account client and a runner scaffold; its real wager POST method is deliberately blocked.
@@ -24,6 +23,20 @@ Never commit an API key, password, session cookie, or wallet secret. Store the A
 4. Open the completed run to view whether an active wagering bonus was detected.
 
 The check uses `GET /api/bot/user-info` only. It does not place bets or inspect/change seeds.
+
+### Bonus progress limitation
+
+The documented `user-info` response exposes the active bonus name, status, currency, hash, and `margin`, plus account-wide `wagered` totals grouped by currency. It does **not** document a bonus-specific completed-wager amount, remaining-wager amount, Bonus Balance, or Wagering Coefficient. Therefore:
+
+- The account-wide SOL wagered total must not be presented as progress for this particular bonus.
+- The API's `margin` field must not be treated as the Bonus Balance.
+- A reliable remaining-progress calculation cannot be made from the documented fields alone. DuckDice's Help Center describes Wagering Progress as Wagering Coefficient × Bonus Balance and states that only Bonus Balance funds count.
+
+Until DuckDice documents or confirms a supported read-only source for those missing values, this project reports the available fields without inventing a completion percentage.
+
+References:
+- [DuckDice Bot API — User info and Wagering Bonus fields](https://duckdice.io/bot-api)
+- [DuckDice Help Center — Deposit Bonus terminology and wagering rules](https://help.duckdice.io/deposit-bonus/)
 
 ## Strategy configuration
 
