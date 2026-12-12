@@ -51,7 +51,7 @@ class LiveRunnerIntegrationTests(unittest.TestCase):
     def test_stops_on_ambiguous_post_without_retry(self):
         client = FakeClient([StopSession("uncertain") , bet_response()])
         with self.assertRaisesRegex(StopSession, "uncertain"):
-            run_session(client, max_rounds=2, emit=lambda _: None)
+            run_session(client, max_rounds=2, max_session_loss="0.01", emit=lambda _: None)
         self.assertEqual(len(client.calls), 1)
 
     def test_requires_positive_session_loss_limit(self):
