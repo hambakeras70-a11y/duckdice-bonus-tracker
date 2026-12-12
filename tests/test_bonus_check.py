@@ -21,11 +21,25 @@ class BonusCheckSummaryTests(unittest.TestCase):
 
     def test_escapes_api_text_for_markdown_table(self):
         summary, active, count = build_summary([
-            {"name": "Bonus | injected\ntext", "status": "active", "symbol": "SOL", "margin": "1"}
+            {"name": "Bonus | injected\\ntext", "status": "active", "symbol": "SOL", "margin": "1"}
         ])
         self.assertEqual((active, count), (1, 1))
         self.assertIn("Bonus \\| injected text", summary)
-        self.assertNotIn("injected\ntext", summary)
+        self.assertNotIn("injected\\ntext", summary)
+
+    def test_shows_account_wagered_without_calling_it_bonus_progress(self):
+        summary, active, count = build_summary(
+            [{"name": "SOL bonus", "status": "active", "symbol": "SOL", "margin": "0"}],
+            [{"currency": "SOL", "amount": "1.234"}],
+        )
+        self.assertIn("Account wagered volume (not bonus-specific)", summary)
+        self.assertIn("| SOL | 1.234 |", summary)
+        self.assertIn("not used to calculate bonus completion", summary)
+        self.assertEqual((active, count), (1, 1))
+
+    def test_omits_malformed_wagered_rows(self):
+        summary, _, _ = build_summary([], [{"currency": "SOL"}, None, "bad"])
+        self.assertNotIn("Account wagered volume", summary)
 
 
 if __name__ == "__main__":
