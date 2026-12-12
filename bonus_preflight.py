@@ -17,6 +17,12 @@ def extract_active_bonus(payload):
     """Require exactly one active SOL bonus and a usable wagering hash."""
     if not isinstance(payload, dict):
         raise PreflightError("Account response must be an object.")
+    if payload.get("success") is False:
+        raise PreflightError("Account API reported an unsuccessful response.")
+    if str(payload.get("status", "")).strip().lower() in {"error", "failed", "failure"}:
+        raise PreflightError("Account API reported an error status.")
+    if payload.get("error"):
+        raise PreflightError("Account API returned an error.")
     data = payload.get("data", payload.get("result", payload))
     if not isinstance(data, dict):
         raise PreflightError("Account data is missing.")
