@@ -122,6 +122,10 @@ def run_session(client, max_rounds=MAX_ROUNDS, max_session_loss=None, emit=print
     account = client.user_info()
     bonus = extract_active_bonus(account)
     starting_balance = _initial_sol_balance(account)
+    if starting_balance <= 0:
+        raise StopSession("Initial SOL balance must be positive; stopped before betting.")
+    if loss_limit > starting_balance:
+        raise StopSession("MAX_SESSION_LOSS cannot exceed the starting SOL balance.")
     balance = starting_balance
     stake, chance, side = INITIAL_STAKE, INITIAL_CHANCE, False  # UNDER
     loss_streak = 0
