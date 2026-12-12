@@ -85,6 +85,25 @@ def _unwrap(payload):
     return data
 
 
+def _initial_sol_balance(payload):
+    """Read the documented SOL main balance from user-info, failing closed."""
+    data = _unwrap(payload)
+    # DuckDice user-info documents balances as an array of currency entries.
+    balances = data.get("balances")
+    if isinstance(balances, list):
+        matches = [
+            item for item in balances
+            if isinstance(item, dict) and str(item.get("currency", "")).upper() == "SOL"
+        ]
+        if len(matches) != 1 or matches[0].get("main") is None:
+            raise StopSession("A unique SOL main balance is required in user-info; stopped before betting.")
+        return _decimal(matches[0]["main"], "initial SOL main balance")
+    # Backward-compatible shape only when the API explicitly returns user.balance.
+    user = data.get("user")
+    if isinstance(user, dict) and user.get("balance") is not None:
+        return _decimal(user["balance"], "initial SOL balance")
+    raise StopSession("Initial SOL balance is missing from user-info; stopped before betting.")
+
 def _active_bonus(client):
     try:
         return extract_active_bonus(client.user_info())
@@ -102,10 +121,7 @@ def run_session(client, max_rounds=MAX_ROUNDS, max_session_loss=None, emit=print
         raise StopSession("MAX_SESSION_LOSS must be positive.")
     account = client.user_info()
     bonus = extract_active_bonus(account)
-    account_user = _unwrap(account).get("user")
-    if not isinstance(account_user, dict) or account_user.get("balance") is None:
-        raise StopSession("Initial account balance is unavailable; session stopped before betting.")
-    starting_balance = _decimal(account_user["balance"], "initial balance")
+    starting_balance = _initial_sol_balance(account)
     balance = starting_balance
     stake, chance, side = INITIAL_STAKE, INITIAL_CHANCE, False  # UNDER
     loss_streak = 0
