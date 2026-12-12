@@ -58,6 +58,26 @@ class BonusPreflightTests(unittest.TestCase):
                 {"status": "active", "symbol": "SOL"}
             ]})
 
+    def test_accepts_documented_nested_bonus_response(self):
+        payload = {"bet": {
+            "hash": "bet-hash", "gameMode": " bonus ", "result": True,
+            "symbol": "SOL", "betAmount": "0.00002"
+        }, "user": {"balance": "1.0"}}
+        bet = validate_bet_result(payload)
+        self.assertEqual(bet["hash"], "bet-hash")
+        self.assertTrue(bet["result"])
+
+    def test_rejects_api_errors_in_top_level_and_wrapped_responses(self):
+        for payload in (
+            {"error": "rejected"},
+            {"success": False, "bet": {"gameMode": "bonus"}},
+            {"data": {"error": "rejected", "bet": {"gameMode": "bonus"}}},
+            {"result": {"status": "failed", "bet": {"gameMode": "bonus"}}},
+        ):
+            with self.subTest(payload=payload):
+                with self.assertRaises(PreflightError):
+                    validate_bet_result(payload)
+
     def test_accepts_only_explicit_bonus_game_mode(self):
         bet = validate_bet_result({"bet": {"gameMode": "bonus", "id": "x"}})
         self.assertEqual(bet["id"], "x")
