@@ -46,9 +46,9 @@ def build_summary(bonuses, wagered=None):
     wagered_rows = []
     if isinstance(wagered, list):
         for item in wagered:
-            if isinstance(item, dict):
-                currency = safe_text(item.get("currency", "unknown"))
-                amount = safe_text(item.get("amount", "unknown"))
+            if isinstance(item, dict) and item.get("currency") is not None and item.get("amount") is not None:
+                currency = safe_text(item["currency"])
+                amount = safe_text(item["amount"])
                 wagered_rows.append(f"| {currency} | {amount} |")
     wagered_section = []
     if wagered_rows:
