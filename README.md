@@ -15,7 +15,7 @@ A progress tracker with an optional **read-only** DuckDice API check.
 3. Open **Actions → Read-only DuckDice bonus check → Run workflow**.
 4. Open the completed run to view whether an active wagering bonus was detected. The script does not print the API key.
 
-The check uses DuckDice's `GET /api/bot/user-info` endpoint only. It does not call any betting endpoint.
+The check uses DuckDice's `GET /api/bot/user-info` endpoint and performs a read-only compatibility probe of the legacy `GET /api/randomize` seed-status endpoint. The latter was observed in an older third-party bot implementation and is not listed in the current official Bot API documentation. The workflow never calls `POST /api/randomize`, never changes a seed, and does not call any betting endpoint.
 
 ## Run the manual tracker locally
 Requires Python 3.10+.
