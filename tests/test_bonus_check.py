@@ -26,6 +26,13 @@ class BonusCheckSummaryTests(unittest.TestCase):
         self.assertIn("Progress status:** unavailable", summary)
         self.assertIn("no completion percentage is estimated", summary)
 
+    def test_trims_whitespace_when_counting_active_bonus(self):
+        summary, active, count = build_summary([
+            {"name": "SOL bonus", "status": " ACTIVE  ", "symbol": "SOL", "margin": "0"}
+        ])
+        self.assertEqual((active, count), (1, 1))
+        self.assertIn("Exactly one active wagering bonus", summary)
+
     def test_handles_empty_bonus_list(self):
         summary, active, count = build_summary([])
         self.assertEqual((active, count), (0, 0))
