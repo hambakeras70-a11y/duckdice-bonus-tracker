@@ -10,13 +10,14 @@ import statistics
 INITIAL_BALANCE = float(os.getenv("INITIAL_BALANCE", "0.15818817"))
 INITIAL_STAKE = float(os.getenv("INITIAL_STAKE", "0.00002"))
 INITIAL_CHANCE = float(os.getenv("INITIAL_CHANCE", "30"))
+MAX_STAKE = float(os.getenv("MAX_STAKE", "0.01741225"))
 ROUNDS = int(os.getenv("SIM_ROUNDS", "250"))
 TRIALS = int(os.getenv("SIM_TRIALS", "10000"))
 RESET_EVERY = 100
 HOUSE_RETURN = 99.0  # 1% house edge assumption; gross multiplier = 99 / chance
 
 
-def one_trial(rng, rounds=ROUNDS, balance=INITIAL_BALANCE):
+def one_trial(rng, rounds=ROUNDS, balance=INITIAL_BALANCE, max_stake=MAX_STAKE):
     bankroll = balance
     stake = INITIAL_STAKE
     chance = INITIAL_CHANCE
@@ -28,6 +29,7 @@ def one_trial(rng, rounds=ROUNDS, balance=INITIAL_BALANCE):
     seed_reset_pending = False
     simulated_seed_resets = 0
     deferred_seed_rounds = 0
+    stopped_by_max_stake = False
 
     for round_no in range(1, rounds + 1):
         # At each 100-round boundary, request a seed reset. If the current
@@ -44,6 +46,9 @@ def one_trial(rng, rounds=ROUNDS, balance=INITIAL_BALANCE):
         if seed_reset_pending:
             deferred_seed_rounds += 1
 
+        if stake > max_stake:
+            stopped_by_max_stake = True
+            break
         if stake > bankroll:
             break
 
@@ -83,6 +88,7 @@ def one_trial(rng, rounds=ROUNDS, balance=INITIAL_BALANCE):
         "simulated_seed_resets": simulated_seed_resets,
         "deferred_seed_rounds": deferred_seed_rounds,
         "seed_reset_still_pending": seed_reset_pending,
+        "stopped_by_max_stake": stopped_by_max_stake,
     }
 
 
@@ -93,8 +99,10 @@ def percentile(values, pct):
 
 
 def main():
-    if INITIAL_BALANCE <= 0 or INITIAL_STAKE <= 0:
-        raise SystemExit("INITIAL_BALANCE and INITIAL_STAKE must be positive")
+    if INITIAL_BALANCE <= 0 or INITIAL_STAKE <= 0 or MAX_STAKE <= 0:
+        raise SystemExit("INITIAL_BALANCE, INITIAL_STAKE, and MAX_STAKE must be positive")
+    if INITIAL_STAKE > MAX_STAKE:
+        raise SystemExit("INITIAL_STAKE cannot exceed MAX_STAKE")
     if not 0 < INITIAL_CHANCE < 99:
         raise SystemExit("INITIAL_CHANCE must be between 0 and 99")
     if ROUNDS < 1 or TRIALS < 1:
@@ -106,7 +114,8 @@ def main():
     gains = sum(b > INITIAL_BALANCE for b in balances)
     losses = sum(b < INITIAL_BALANCE for b in balances)
     unchanged = TRIALS - gains - losses
-    bankrupt = sum(r["broke"] for r in results)
+    bankrupt = sum(r["broke"] and not r["stopped_by_max_stake"] for r in results)
+    max_stake_stops = sum(r["stopped_by_max_stake"] for r in results)
     total_seed_resets = sum(r["simulated_seed_resets"] for r in results)
     total_deferred = sum(r["deferred_seed_rounds"] for r in results)
     pending_at_end = sum(r["seed_reset_still_pending"] for r in results)
@@ -114,6 +123,7 @@ def main():
     print("MODE: MONTE CARLO SIMULATION ONLY — NO REAL BETS")
     print(f"Starting balance: {INITIAL_BALANCE:.8f} SOL")
     print(f"Starting stake: {INITIAL_STAKE:.8f} SOL")
+    print(f"Maximum permitted single bet: {MAX_STAKE:.8f} SOL")
     print(f"Trials: {TRIALS:,} | Rounds per trial: {ROUNDS}")
     print(f"Strategy settings reset: every {RESET_EVERY} rounds (bankroll preserved)")
     print("Seed reset rule: at 100-round boundary, defer if no win; reset only after next win.")
@@ -134,6 +144,7 @@ def main():
     print(f"Trials ending higher:   {gains:,} ({gains / TRIALS:.2%})")
     print(f"Trials ending lower:    {losses:,} ({losses / TRIALS:.2%})")
     print(f"Trials unchanged:       {unchanged:,}")
+    print(f"Stopped by maximum bet limit: {max_stake_stops:,} ({max_stake_stops / TRIALS:.2%})")
     print(f"Stopped early (stake > balance): {bankrupt:,} ({bankrupt / TRIALS:.2%})")
     print(f"Average rounds played:  {statistics.mean(r['played'] for r in results):.1f}")
     print(f"Largest stake observed: {max(r['peak_stake'] for r in results):.8f} SOL")
