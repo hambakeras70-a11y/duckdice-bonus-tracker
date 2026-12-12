@@ -21,11 +21,11 @@ class BonusCheckSummaryTests(unittest.TestCase):
 
     def test_escapes_api_text_for_markdown_table(self):
         summary, active, count = build_summary([
-            {"name": "Bonus | injected\\ntext", "status": "active", "symbol": "SOL", "margin": "1"}
+            {"name": "Bonus | injected\ntext", "status": "active", "symbol": "SOL", "margin": "1"}
         ])
         self.assertEqual((active, count), (1, 1))
         self.assertIn("Bonus \\| injected text", summary)
-        self.assertNotIn("injected\\ntext", summary)
+        self.assertNotIn("injected\ntext", summary)
 
     def test_shows_account_wagered_without_calling_it_bonus_progress(self):
         summary, active, count = build_summary(
