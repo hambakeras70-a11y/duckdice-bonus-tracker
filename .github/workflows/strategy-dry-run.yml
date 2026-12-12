@@ -1,4 +1,4 @@
-name: DuckDice strategy dry run
+name: DuckDice strategy simulation
 
 on:
   workflow_dispatch:
@@ -6,16 +6,16 @@ on:
     branches:
       - main
     paths:
-      - "strategy_dry_run.py"
+      - "monte_carlo.py"
       - ".github/workflows/strategy-dry-run.yml"
 
 permissions:
   contents: read
 
 jobs:
-  dry-run:
+  simulation:
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 3
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -23,7 +23,11 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Test reset schedule (no real bets)
+      - name: Run 10,000 bankroll scenarios (no real bets)
         env:
-          DRY_RUN_STEPS: "250"
-        run: python strategy_dry_run.py
+          INITIAL_BALANCE: "0.15818817"
+          INITIAL_STAKE: "0.00002"
+          SIM_ROUNDS: "250"
+          SIM_TRIALS: "10000"
+          SIM_SEED: "20261212"
+        run: python monte_carlo.py
