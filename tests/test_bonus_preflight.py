@@ -14,6 +14,22 @@ class BonusPreflightTests(unittest.TestCase):
                 with self.assertRaises(PreflightError):
                     extract_active_bonus(payload)
 
+    def test_rejects_errors_inside_wrapped_account_data(self):
+        for payload in (
+            {"data": {"success": False, "wageringBonuses": []}},
+            {"result": {"status": "failed", "wageringBonuses": []}},
+            {"data": {"error": "account unavailable", "wageringBonuses": []}},
+        ):
+            with self.subTest(payload=payload):
+                with self.assertRaises(PreflightError):
+                    extract_active_bonus(payload)
+
+    def test_trims_bonus_status_whitespace(self):
+        result = extract_active_bonus({"wageringBonuses": [
+            {"name": "Daily", "status": " active ", "symbol": "SOL", "hash": "abc"}
+        ]})
+        self.assertEqual(result.wagering_hash, "abc")
+
     def test_extracts_single_active_sol_bonus(self):
         result = extract_active_bonus({"wageringBonuses": [
             {"name": "Daily", "status": "active", "symbol": "SOL", "hash": "abc"}
