@@ -120,7 +120,10 @@ def run_session(client, max_rounds=MAX_ROUNDS, max_session_loss=None, emit=print
     if loss_limit <= 0:
         raise StopSession("MAX_SESSION_LOSS must be positive.")
     account = client.user_info()
-    bonus = extract_active_bonus(account)
+    try:
+        bonus = extract_active_bonus(account)
+    except PreflightError as exc:
+        raise StopSession(f"Bonus preflight failed: {exc}") from None
     starting_balance = _initial_sol_balance(account)
     if starting_balance <= 0:
         raise StopSession("Initial SOL balance must be positive; stopped before betting.")
