@@ -1,6 +1,6 @@
 import unittest
 
-from duckdice_live import run_session, StopSession
+from duckdice_live import run_session, StopSession, _initial_sol_balance
 
 
 class FakeClient:
@@ -14,7 +14,7 @@ class FakeClient:
         return {"wageringBonuses": [{
             "name": "Test bonus", "status": "active",
             "symbol": "SOL", "hash": "test-bonus-hash"
-        }], "user": {"balance": "0.15818817"}}
+        }], "balances": [{"currency": "SOL", "main": "0.15818817"}]}
 
     def place_bonus_bet(self, payload):
         self.calls.append(payload)
@@ -30,6 +30,23 @@ def bet_response(mode="bonus", won=True):
         "user": {"balance": "0.15800000"}
     }
 
+
+class InitialBalanceSchemaTests(unittest.TestCase):
+    def test_reads_documented_sol_main_balance(self):
+        payload = {"balances": [
+            {"currency": "BTC", "main": "1.0"},
+            {"currency": "SOL", "main": "0.15818817"}
+        ]}
+        self.assertEqual(str(_initial_sol_balance(payload)), "0.15818817")
+
+    def test_rejects_missing_or_ambiguous_sol_balance(self):
+        with self.assertRaisesRegex(StopSession, "unique SOL main balance"):
+            _initial_sol_balance({"balances": []})
+        with self.assertRaisesRegex(StopSession, "unique SOL main balance"):
+            _initial_sol_balance({"balances": [
+                {"currency": "SOL", "main": "0.1"},
+                {"currency": "SOL", "main": "0.2"}
+            ]})
 
 class LiveRunnerIntegrationTests(unittest.TestCase):
     def test_session_uses_bonus_hash_and_sol_payload(self):
