@@ -1,7 +1,13 @@
-name: Read-only DuckDice bonus check
+name: Read-only DuckDice bonus preflight
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "duckdice_bonus_check.py"
+      - ".github/workflows/bonus-check.yml"
 
 permissions:
   contents: read
