@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from duckdice_live import run_session, StopSession, _initial_sol_balance, DuckDiceClient
 
@@ -56,9 +57,10 @@ class LiveExecutionBlockTests(unittest.TestCase):
 
     def test_http_client_rejects_post_before_network_call(self):
         client = DuckDiceClient("test-key")
-        client._request = lambda *args, **kwargs: self.fail("network request must not be called")
-        with self.assertRaisesRegex(StopSession, "HTTP writes are disabled"):
-            client._request("/api/dice/play", method="POST", body={"amount": "0.00002"})
+        with patch("duckdice_live.urlopen") as network:
+            with self.assertRaisesRegex(StopSession, "HTTP writes are disabled"):
+                client._request("/api/dice/play", method="POST", body={"amount": "0.00002"})
+            network.assert_not_called()
 
     def test_real_duckdice_post_is_disabled(self):
         client = DuckDiceClient("test-key")
