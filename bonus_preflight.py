@@ -26,13 +26,19 @@ def extract_active_bonus(payload):
     data = payload.get("data", payload.get("result", payload))
     if not isinstance(data, dict):
         raise PreflightError("Account data is missing.")
+    if data.get("success") is False:
+        raise PreflightError("Account API data reported an unsuccessful response.")
+    if str(data.get("status", "")).strip().lower() in {"error", "failed", "failure"}:
+        raise PreflightError("Account API data reported an error status.")
+    if data.get("error"):
+        raise PreflightError("Account API data contains an error.")
     bonuses = data.get("wageringBonuses")
     if not isinstance(bonuses, list):
         raise PreflightError("wageringBonuses is missing or malformed.")
 
     active = [
         item for item in bonuses
-        if isinstance(item, dict) and str(item.get("status", "")).lower() == "active"
+        if isinstance(item, dict) and str(item.get("status", "")).strip().lower() == "active"
     ]
     if len(active) != 1:
         raise PreflightError(f"Expected exactly one active bonus; found {len(active)}.")
