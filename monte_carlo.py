@@ -26,7 +26,7 @@ def one_trial(rng, rounds=ROUNDS, balance=INITIAL_BALANCE, max_stake=MAX_STAKE):
     bets_since_switch = 0
     played = 0
     peak_stake = 0.0
-    stopped_by_max_stake = False
+    stopped_for_insufficient_balance = False
     fallback_rolls_remaining = 0
     fallback_sequences = 0
 
@@ -46,6 +46,7 @@ def one_trial(rng, rounds=ROUNDS, balance=INITIAL_BALANCE, max_stake=MAX_STAKE):
             fallback_rolls_remaining = 2
             fallback_sequences += 1
         if stake > bankroll:
+            stopped_for_insufficient_balance = True
             break
 
         peak_stake = max(peak_stake, stake)
@@ -95,7 +96,7 @@ def one_trial(rng, rounds=ROUNDS, balance=INITIAL_BALANCE, max_stake=MAX_STAKE):
         "played": played,
         "broke": played < rounds,
         "peak_stake": peak_stake,
-        "stopped_by_max_stake": stopped_by_max_stake,
+        "stopped_for_insufficient_balance": stopped_for_insufficient_balance,
         "fallback_sequences": fallback_sequences,
         "fallback_rolls_remaining": fallback_rolls_remaining,
         "final_stake": stake,
@@ -125,8 +126,7 @@ def main():
     gains = sum(b > INITIAL_BALANCE for b in balances)
     losses = sum(b < INITIAL_BALANCE for b in balances)
     unchanged = TRIALS - gains - losses
-    bankrupt = sum(r["broke"] and not r["stopped_by_max_stake"] for r in results)
-    max_stake_stops = sum(r["stopped_by_max_stake"] for r in results)
+    insufficient_balance = sum(r["stopped_for_insufficient_balance"] for r in results)
     fallback_sequences = sum(r["fallback_sequences"] for r in results)
 
     print("MODE: MONTE CARLO SIMULATION ONLY — NO REAL BETS")
@@ -151,8 +151,7 @@ def main():
     print(f"Trials ending higher:   {gains:,} ({gains / TRIALS:.2%})")
     print(f"Trials ending lower:    {losses:,} ({losses / TRIALS:.2%})")
     print(f"Trials unchanged:       {unchanged:,}")
-    print(f"Stopped by maximum bet limit: {max_stake_stops:,} ({max_stake_stops / TRIALS:.2%})")
-    print(f"Stopped early (stake > balance): {bankrupt:,} ({bankrupt / TRIALS:.2%})")
+    print(f"Stopped before next round (insufficient balance for stake): {insufficient_balance:,} ({insufficient_balance / TRIALS:.2%})")
     print(f"Average rounds played:  {statistics.mean(r['played'] for r in results):.1f}")
     print(f"Largest stake observed: {max(r['peak_stake'] for r in results):.8f} SOL")
     print()
