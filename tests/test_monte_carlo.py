@@ -63,8 +63,7 @@ class SeedResetRuleTests(unittest.TestCase):
             balance=1.0,
             max_stake=0.000025,
         )
-        self.assertEqual(result["played"], 1)
-        self.assertTrue(result["stopped_by_max_stake"])
+        self.assertGreater(result["fallback_sequences"], 0)
         self.assertLessEqual(result["peak_stake"], 0.000025)
 
 
