@@ -4,7 +4,7 @@ This repository contains a progress tracker, read-only bonus inspection, strateg
 
 ## API integration status
 
-**Live wagering is disabled in the code.** The `DuckDiceClient.place_bonus_bet()` method refuses all real POST requests, and the command-line entry point exits safely. The documented account API does not establish that ordinary `user.balance` is the correct bonus bankroll for enforcing a session-loss limit. Mocked tests exercise strategy logic only; they do not authorize or perform real wagers. No live GitHub Actions workflow is installed or running.
+**Live wagering is disabled in the code.** The `DuckDiceClient.place_bonus_bet()` method refuses all real POST requests, and the command-line entry point exits safely. DuckDice's Help Center explicitly says the Deposit Bonus Balance is designated and separate from game balances, and that Bonus-mode wagering does not update the real game balance. The Bot API documents only ordinary `user.balance` and `balances.main`, not a bonus-specific balance. Those ordinary balance fields therefore cannot enforce a bonus-session loss limit. Mocked tests exercise strategy logic only; they do not authorize or perform real wagers. No live GitHub Actions workflow is installed or running.
 
 - `duckdice_bonus_check.py` uses the documented `GET /api/bot/user-info` endpoint to inspect the active wagering bonus.
 - `duckdice_live.py` contains a read-only account client and a runner scaffold; its real wager POST method is deliberately blocked.
@@ -26,7 +26,7 @@ The check uses `GET /api/bot/user-info` only. It does not place bets or inspect/
 
 ### Bonus progress limitation
 
-The documented `user-info` response exposes the active bonus name, status, currency, hash, and `margin`, plus account-wide `wagered` totals grouped by currency. It does **not** document a bonus-specific completed-wager amount, remaining-wager amount, Bonus Balance, or Wagering Coefficient. Therefore:
+The documented `user-info` response exposes the active bonus name, status, currency, hash, and `margin`, plus account-wide `wagered` totals grouped by currency. It does **not** document a bonus-specific completed-wager amount, remaining-wager amount, Bonus Balance, or Wagering Coefficient. The Help Center also confirms Bonus Balance is separate and Bonus-mode wagering does not update the real game balance. Therefore:
 
 - The account-wide SOL wagered total must not be presented as progress for this particular bonus.
 - The API's `margin` field must not be treated as the Bonus Balance.
