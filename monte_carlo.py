@@ -49,7 +49,7 @@ def one_trial(rng, rounds=ROUNDS, balance=INITIAL_BALANCE, max_stake=MAX_STAKE):
         if seed_reset_pending:
             deferred_seed_rounds += 1
 
-        if stake > max_stake:
+        if fallback_rolls_remaining == 0 and stake >= max_stake:
             stake = max_stake
             chance = 65.0
             fallback_rolls_remaining = 2
@@ -66,6 +66,9 @@ def one_trial(rng, rounds=ROUNDS, balance=INITIAL_BALANCE, max_stake=MAX_STAKE):
         if in_fallback:
             if won:
                 bankroll += stake * (HOUSE_RETURN / chance)
+                if seed_reset_pending:
+                    simulated_seed_resets += 1
+                    seed_reset_pending = False
             fallback_rolls_remaining -= 1
             if fallback_rolls_remaining == 0:
                 stake = INITIAL_STAKE
@@ -90,7 +93,7 @@ def one_trial(rng, rounds=ROUNDS, balance=INITIAL_BALANCE, max_stake=MAX_STAKE):
             milestone_increases = {2: 1.40, 3: 1.50, 4: 1.60, 5: 1.70}
             if loss_streak in milestone_increases:
                 stake *= milestone_increases[loss_streak]
-            if stake > max_stake:
+            if fallback_rolls_remaining == 0 and stake >= max_stake:
                 stake = max_stake
                 chance = 65.0
                 fallback_rolls_remaining = 2
