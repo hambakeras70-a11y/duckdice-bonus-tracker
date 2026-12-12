@@ -4,6 +4,9 @@ This repository contains a progress tracker, read-only bonus inspection, strateg
 
 ## API integration status
 
+**Live wagering is disabled in the code.** The `DuckDiceClient.place_bonus_bet()` method refuses all real POST requests, and the command-line entry point exits safely. The API schema available here does not establish that the ordinary `user.balance` is the correct bonus bankroll for enforcing a session-loss limit. Mocked tests exercise strategy logic only; they do not authorize or perform real wagers. No live GitHub Actions workflow is installed or running.
+
+
 - `duckdice_bonus_check.py` uses the documented `GET /api/bot/user-info` endpoint to inspect the active wagering bonus.
 - `duckdice_live.py` contains the API client for `GET /api/bot/user-info` and `POST /api/dice/play`.
 - The live runner code requires `ENABLE_LIVE_BETTING=true`, `DUCKDICE_API_KEY`, and a positive `MAX_SESSION_LOSS`; it checks the remaining loss allowance before each request, stops if the next wager would exceed that allowance, uses the active bonus hash, requires every returned bet to confirm `gameMode=bonus`, limits each wager to 0.01741225 SOL, and never retries an uncertain POST.
