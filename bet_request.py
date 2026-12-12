@@ -37,7 +37,7 @@ def build_bonus_bet_payload(*, symbol, chance, is_high, amount, bonus_hash):
 
     return {
         "symbol": "SOL",
-        "chance": float(win_chance),
+        "chance": format(win_chance, "f"),
         "isHigh": is_high,
         "amount": format(stake, "f"),
         "userWageringBonusHash": bonus_hash.strip(),
